@@ -35,8 +35,18 @@
 # each changed path with its class are written under `scope`: the proof that
 # what was not re-run could not have changed.
 #
-# --only re-runs the named entries (sub-task ids, or gate:<text prefix>) and keeps
-# every other entry of the previous run, with no proof — for a targeted check.
+# --only re-runs the named entries (sub-task ids, gate:<text prefix>, or a bare
+# gate id such as Q13) and keeps every other entry of the previous run, with no
+# proof — for a targeted check. A gate prefix ending in a digit stops at a token
+# boundary (Q1 is not Q13), and an id that matches no entry is bad usage, listing the valid ones:
+# a silent no-match only repeated the old FAIL (links.avfarma 016, 2026-11-25 sweep).
+#
+# --timeout caps each command, default 1800 s. The old 300 s cut real suites
+# (`make check` ~11 min, `ci-local` ~26 min) in 39 transcripts of the 2026-11
+# sweep, each relaunched by hand; a cut command is FAIL with qualifier
+# `timeout`, so it reads apart from a red one. A failed command's output is kept
+# at .draft/validation-logs/<entry>.log and named in its detail, so nobody
+# re-runs a 30-min gate only to read why it failed.
 #
 # Writes .draft/validation-run.json (the machine form) and
 # .draft/validation-report.yaml (the schema validate-mode.md defines, with
@@ -50,7 +60,7 @@ set -euo pipefail
 
 usage() { sed -n '5,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-STORY="" ONLY="" SINCE=0 TIMEOUT=300
+STORY="" ONLY="" SINCE=0 TIMEOUT=1800
 while [ $# -gt 0 ]; do
   case "$1" in
     --story) STORY="${2-}"; shift 2 ;;
@@ -110,7 +120,9 @@ entries() {
       val = span($0); if (val == "") val = "!" substr($0, index($0, ":") + 2)
       if (spans($0) > 1) more = substr($0, index($0, ":") + 2)
     }
-    id != "" && /^[[:space:]]+- Tests:/ { t = $0; if (index(t, "·")) { t = substr(t, index(t, "·")); tst = span(t) } }
+    # The path is the last span before the scenarios: `Type · \`path\` — …`, and an
+    # E2E line carries the tool first, `E2E · \`tool\` · \`path\` — …` (tasks.md, Tests Field).
+    id != "" && /^[[:space:]]+- Tests:/ { t = $0; if (index(t, "·")) { t = substr(t, index(t, "·")); if (index(t, " — ")) t = substr(t, 1, index(t, " — ")); tst = ""; while (match(t, /`[^`]+`/)) { tst = substr(t, RSTART + 1, RLENGTH - 2); t = substr(t, RSTART + RLENGTH) } } }
     id != "" && /^[[:space:]]+- Commit:/ { c = $0; sub(/^[^"]*"/, "", c); sub(/".*$/, "", c); cmt = c }
     END { flush() }' "$STORY/tasks.md"
 }
@@ -133,8 +145,8 @@ runnable() {  # <command> — is its first word something the shell can run?
 # a `cargo run &` inside a gate kept a captured pipe open until the timeout
 # (300 s lost in a rust run). The session is killed once the command returns,
 # so a server it started never outlives its check.
-run_cmd() {  # <command> — prints "<exit>\t<evidence line>"
-  local log sidf code evidence
+run_cmd() {  # <command> <entry id> — prints "<exit>\t<evidence line>\t<kept log, relative to the story>"
+  local log sidf code evidence kept="" name
   log="$(mktemp)" sidf="$(mktemp)"
   set +e
   # --fork makes setsid succeed even where this shell's job is a group leader;
@@ -149,8 +161,14 @@ run_cmd() {  # <command> — prints "<exit>\t<evidence line>"
   else
     evidence="$(tr -d '\r' < "$log" | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | runner_totals)"
   fi
-  rm -f "$log" "$sidf"
-  printf '%s\t%s\n' "$code" "$(printf '%s' "$evidence" | cut -c1-200)"
+  name="$(printf '%s' "$2" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-60)"
+  if [ "$code" -ne 0 ] && [ -s "$log" ]; then
+    mkdir -p "$DRAFT/validation-logs"; mv -f "$log" "$DRAFT/validation-logs/$name.log"; kept=".draft/validation-logs/$name.log"
+  else
+    rm -f "$log" "$DRAFT/validation-logs/$name.log"
+  fi
+  rm -f "$sidf"
+  printf '%s\t%s\t%s\n' "$code" "$(printf '%s' "$evidence" | tr '\t' ' ' | cut -c1-200)" "$kept"
 }
 
 # cargo prints one "test result:" per test binary and ends on the doc-test one,
@@ -236,12 +254,29 @@ prev_entry() {  # <kind> <id> — the previous run's entry, or nothing
   printf '%s' "$PREV" | jq -c --arg k "$1" --arg i "$2" 'first(.[] | select(.kind == $k and .id == $i)) // empty'
 }
 
+only_match() {  # <kind> <id> <want> — does one --only id name this entry?
+  local p
+  if [ "$1" = sub ]; then [ "$3" = "$2" ]; return; fi
+  case "$3" in
+    gate:*) p="${3#gate:}" ;;
+    [0-9]*.[0-9]*) return 1 ;;  # a sub-task id never names a gate
+    *) p="$3" ;;
+  esac
+  p="${p%"${p##*[![:space:]]}"}"
+  [ -n "$p" ] || return 1
+  [ "$2" = "$p" ] && return 0
+  # A prefix ending in a digit ends at a token boundary: Q1 names "Q1 — …",
+  # never "Q13 — …"; a word prefix still matches part of a word.
+  [ "${2#"$p"}" != "$2" ] || return 1
+  [[ "$p" == *[0-9] && "${2:${#p}:1}" == [[:alnum:]] ]] && return 1
+  return 0
+}
+
 selected() {  # <kind> <id> <source json> — is this entry run (again)?
   if [ -n "$ONLY" ]; then
     local want IFS=','
     for want in $ONLY; do
-      if [ "$1" = sub ] && [ "$want" = "$2" ]; then return 0; fi
-      if [ "$1" = gate ] && [ "${want#gate:}" != "$want" ] && [ "${2#"${want#gate:}"}" != "$2" ]; then return 0; fi
+      if only_match "$1" "$2" "$want"; then return 0; fi
     done
     return 1
   fi
@@ -263,7 +298,7 @@ selected() {  # <kind> <id> <source json> — is this entry run (again)?
 declare -A RAN=()
 
 check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound> <source json> — prints one JSON entry
-  local kind=$1 id=$2 box=$3 val=$4 tst=$5 cmt=$6 more=$7 src=$8 result detail qualifier="" res code last first shared=""
+  local kind=$1 id=$2 box=$3 val=$4 tst=$5 cmt=$6 more=$7 src=$8 result detail qualifier="" res code last first kept="" shared=""
   if [ "$box" = "~" ]; then
     result=SKIP qualifier="$val" detail="closed without the work"
   elif [ "$box" = " " ] && [ "$kind" = sub ]; then
@@ -272,14 +307,15 @@ check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound>
     result=JUDGE detail="${val#!}"; [ -z "$detail" ] && detail="no command in the text"
   else
     if [ -n "${RAN[$val]+x}" ]; then
-      IFS=$'\x1f' read -r code last first <<< "${RAN[$val]}"
+      IFS=$'\x1f' read -r code last first kept <<< "${RAN[$val]}"
       shared=" (run once, for $first)"
     else
-      res="$(run_cmd "$val")"; code="${res%%$'\t'*}"; last="${res#*$'\t'}"
-      RAN[$val]="$code"$'\x1f'"$last"$'\x1f'"$id"
+      res="$(run_cmd "$val" "$id")"; IFS=$'\t' read -r code last kept <<< "$res"
+      RAN[$val]="$code"$'\x1f'"$last"$'\x1f'"$id"$'\x1f'"$kept"
     fi
     if [ "$code" -eq 0 ]; then result=PASS; else result=FAIL; fi
-    detail="\`$val\` exit $code${last:+ — $last}$shared"
+    [ "$code" -eq 124 ] && qualifier=timeout
+    detail="\`$val\` exit $code${last:+ — $last}${kept:+ — log: $kept}$shared"
     if [ "$result" = PASS ] && [ -n "$more" ]; then result=JUDGE detail="$detail; the rest is not run: $more"; fi
   fi
   if [ "$kind" = sub ] && { [ "$result" = PASS ] || [ "$result" = JUDGE ]; }; then
@@ -317,7 +353,27 @@ RULE="" REASON="" CHANGED='[]'
 [ "$SINCE" = 1 ] && scope_rule
 KEPT_NOTE="unchanged since ${PREV_HEAD:0:7}"
 
-NEW="$(entries | while IFS=$'\x1f' read -r kind id box val tst cmt more; do
+ENTRIES="$(entries)"
+if [ -n "$ONLY" ]; then
+  IFS=',' read -ra WANTS <<< "$ONLY"
+  for want in "${WANTS[@]}"; do
+    hit=0
+    while IFS=$'\x1f' read -r kind id _; do
+      if only_match "$kind" "$id" "$want"; then hit=1; break; fi
+    done <<< "$ENTRIES"
+    if [ "$hit" = 0 ]; then
+      echo "validate-run.sh: --only '$want' names no entry of $(basename "$STORY"). Valid ids:" >&2
+      while IFS=$'\x1f' read -r kind id _; do
+        [ -n "$id" ] || continue
+        if [ "$kind" = gate ]; then printf '  gate:%s\n' "$id" | cut -c1-80; else printf '  %s\n' "$id"; fi
+      done <<< "$ENTRIES" >&2
+      exit 2
+    fi
+  done
+fi
+
+NEW="$(printf '%s\n' "$ENTRIES" | while IFS=$'\x1f' read -r kind id box val tst cmt more; do
+  [ -n "$kind" ] || continue
   src="$(jq -nc --arg box "$box" --arg command "$val" --arg tests "$tst" --arg commit "$cmt" --arg more "$more" \
     '{box: $box, command: $command, tests: $tests, commit: $commit, more: $more}')"
   if selected "$kind" "$id" "$src"; then check "$kind" "$id" "$box" "$val" "$tst" "$cmt" "$more" "$src"

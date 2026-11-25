@@ -16,6 +16,10 @@
 #   G12 a readable transcript with no epico-close call → allow (no run in this session)
 #   G13 a transcript whose Bash tool call ran epico-close → block, as with no transcript
 #   G14 epico-close only quoted in a tool result (a reference read) is not a run → allow
+#   G15 every sub-task [~] → allow (a commit would claim work that did not happen)
+#   G16 only stories named by this session's epico-close calls are checked
+#   G17 an unreadable story argument → every story, as before
+#   G18 the same reasons block once per session id
 
 setup() {
   PLUGIN_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -180,4 +184,55 @@ write_transcript() {
   write_transcript "cat references/run-mode.md"
   run_hook "{\"cwd\": \"$REPO\", \"transcript_path\": \"$TRANSCRIPT\"}"
   [ -z "$output" ]
+}
+
+# 2026-11-25 sweep (B3/A3): 56 blocks in bentoo, 96 in avfarma.
+
+@test "G15 a group whose every sub-task is deferred owes no commit" {
+  write_tasks '~' '~'
+  run_hook "{\"cwd\": \"$REPO\"}"
+  [ -z "$output" ]
+  write_tasks x '~'
+  run_hook "{\"cwd\": \"$REPO\"}"
+  echo "$output" | jq -e '.decision == "block"'
+}
+
+@test "G16 only the stories this session closed boxes on are checked" {
+  write_tasks x x
+  OTHER="$REPO/.epico/stories/002-other"
+  mkdir -p "$OTHER"
+  sed 's/feat(001)/feat(002)/' "$STORY/tasks.md" > "$OTHER/tasks.md"
+  write_transcript "epico-close 002 1.2"
+  run_hook "{\"cwd\": \"$REPO\", \"transcript_path\": \"$TRANSCRIPT\"}"
+  echo "$output" | jq -e '.reason | test("002-other") and (test("001-demo") | not)'
+  write_transcript "epico-close .epico/stories/001-demo 1.1"
+  run_hook "{\"cwd\": \"$REPO\", \"transcript_path\": \"$TRANSCRIPT\"}"
+  echo "$output" | jq -e '.reason | test("001-demo") and (test("002-other") | not)'
+}
+
+@test "G17 a story argument it cannot read checks every story, as before" {
+  write_tasks x x
+  OTHER="$REPO/.epico/stories/002-other"
+  mkdir -p "$OTHER"
+  sed 's/feat(001)/feat(002)/' "$STORY/tasks.md" > "$OTHER/tasks.md"
+  write_transcript 'epico-close "$S" 1.2'
+  run_hook "{\"cwd\": \"$REPO\", \"transcript_path\": \"$TRANSCRIPT\"}"
+  echo "$output" | jq -e '.reason | test("001-demo") and test("002-other")'
+}
+
+@test "G18 the same missing commit blocks once per session; a new one blocks again" {
+  write_tasks x x
+  export XDG_RUNTIME_DIR="$REPO/run"
+  mkdir -p "$XDG_RUNTIME_DIR"
+  run_hook "{\"cwd\": \"$REPO\", \"session_id\": \"s-1\"}"
+  echo "$output" | jq -e '.decision == "block"'
+  run_hook "{\"cwd\": \"$REPO\", \"session_id\": \"s-1\"}"
+  [ -z "$output" ]
+  run_hook "{\"cwd\": \"$REPO\", \"session_id\": \"s-2\"}"
+  echo "$output" | jq -e '.decision == "block"'
+  OTHER="$REPO/.epico/stories/002-other"
+  mkdir -p "$OTHER"
+  sed 's/feat(001)/feat(002)/' "$STORY/tasks.md" > "$OTHER/tasks.md"
+  run_hook "{\"cwd\": \"$REPO\", \"session_id\": \"s-1\"}"
+  echo "$output" | jq -e '.reason | test("002-other")'
 }

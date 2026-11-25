@@ -17,8 +17,19 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 - **`epico-gitpolicy` reports the `effective` policy.** An undeclared workspace is inferred as `tracked-md` when git tracks `.epico/` markdown and `local-only` otherwise; the checkpoint follows it, and the doctor's missing-`.gitpolicy` warning names it.
 - **`epico-doctor --deep`**: the checks that read across the project's documents, never run at session start — unresolved `refs:` and unknown `roadmap:` IDs in open stories, ADRs sharing a number, a `Supersedes` with no target, an untyped Enforcement line, a root doc without `version` or `as_of`, a task ID written twice, and a git policy verdict that is not consistent.
 
+### Changed
+
+- **`epico-validate-run` caps each command at 1800 s, not 300 s.** Real suites ran 11–40 minutes and the old cap cut them in 39 sessions of the 2026-11 sweep; a cut command is now `FAIL` with qualifier `timeout`, and `validate-mode.md` documents `--timeout` and running long validations in the background.
+- **The doctor's dormancy check sees planned stories nobody started**: boxes but none closed, untouched past `--stale-days`. A stall older than two days reads in days and names the next step.
+
 ### Fixed
 
+- **An E2E sub-task's test path is read as the path, not the tool.** ``E2E · `playwright` · `e2e/x.spec.ts` `` failed as "test file missing: playwright".
+- **A failed validation command keeps its output** at `.draft/validation-logs/<entry>.log`, named in its detail; `--only` takes a bare gate id (`Q13`), refuses an id that names no entry, and `Q1` no longer names `Q13` — in `epico-validate-run` and in `epico-close gate:`.
+- **The identity guard lets a read with a redirection pass** (`git config user.email >/dev/null`); a write followed by one is still denied.
+- **`Covered by Task X.Y` boxes close without a Red of their own**, as `tasks.md` and the Test Advisor already said.
+- **The commit guard stops blocking for commits nobody owes**: a group whose every sub-task is deferred owes none, only the stories this session closed boxes on are checked, and the same missing commit blocks once per session instead of every turn.
+- **Context telemetry finds the transcript from a sub-directory** of the one the session started in, so the context band is measured after a `cd` into a nested repository.
 - **`epico-validate-run --since-last` no longer misses a same-size edit made in the second of the last commit.** The work-tree fingerprint copies git's index; the copy now keeps the index's mtime, so git's racy-git check re-reads the file instead of trusting its stat cache.
 - **The runtime gate runs a command, never a version.** A gate written `go 1.27` declared in `go.mod` was run as `go 1.27` and recorded a false FAIL: the quality catalog now gives each stack the command that reads its declaration (Node, Go, Python, Rust, Ruby, PHP, `.tool-versions`), and the plan lint warns when a gate's first backtick span is only a version.
 

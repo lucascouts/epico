@@ -136,9 +136,21 @@ if [[ -z "$TRANSCRIPT" ]]; then
   PROJECT_DIR="${PROJECT_DIR:-$PWD}"
   [[ -d "$PROJECT_DIR" ]] || die "not a directory: $PROJECT_DIR"
   abs=$(cd "$PROJECT_DIR" && pwd)
-  slug=$(printf '%s' "$abs" | sed 's/[^a-zA-Z0-9]/-/g')
-  root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$slug"
-  [[ -d "$root" ]] || die "no transcript directory for $abs (looked in $root)"
+  # The slug is the directory the session STARTED in, which the shell may have
+  # left: a run that `cd`s into a sub-repo found no transcript and the context
+  # band went unmeasured in 29 of 78 ratatoskrr story sessions (2026-11-25
+  # sweep, R4). So walk up from the directory given to the nearest ancestor
+  # that has a transcript directory.
+  dir="$abs" root=""
+  while :; do
+    slug=$(printf '%s' "$dir" | sed 's/[^a-zA-Z0-9]/-/g')
+    if [[ -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$slug" ]]; then
+      root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$slug"; break
+    fi
+    [[ "$dir" == / ]] && break
+    dir=$(dirname "$dir")
+  done
+  [[ -n "$root" ]] || die "no transcript directory for $abs or any directory above it (looked under ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/)"
   # Most recently modified .jsonl, portable: no GNU find -printf, no ls parsing.
   newest=""
   while IFS= read -r -d '' f; do

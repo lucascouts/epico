@@ -159,3 +159,24 @@ index() { bash "$PLUGIN_ROOT/scripts/epico-index.sh" --epico-dir "$E" >/dev/null
   run doctor
   echo "$output" | jq -e 'any(.findings[]; .check == "claude-md" and (.detail | test("no Epico block")))'
 }
+
+# 2026-11-25 sweep (D6, A12).
+@test "a planned story with boxes but none closed, untouched past the threshold, is dormant; a started one is not" {
+  story 001-planned standard draft ' ' ' '
+  story 002-started standard in-progress x ' '
+  story 003-fresh standard draft ' '
+  find "$E/stories/001-planned" "$E/stories/002-started" -exec touch -d '10 days ago' {} +
+  index
+  run doctor
+  echo "$output" | jq -e '[.findings[] | select(.check == "dormant") | .target] == [".epico/stories/001-planned"]'
+  echo "$output" | jq -e '.findings[] | select(.check == "dormant") | .detail | test("2 boxes, none closed, untouched for 10 days")'
+}
+
+@test "a stall older than two days reads in days and names the next step" {
+  story 001-stuck standard in-progress x ' '
+  mkdir -p "$E/stories/001-stuck/.draft"
+  printf '{"story":"001-stuck","task":"6.1","step":"validation","status":"started","at":"%s"}\n' "$(date -u -d '29 days ago' +%Y-%m-%dT%H:%M:%SZ)" > "$E/stories/001-stuck/.draft/progress.log"
+  index
+  run doctor
+  echo "$output" | jq -e '.findings[] | select(.check == "stall") | .detail | test("note 29 days ago at task 6.1") and test("validate or supersede")'
+}

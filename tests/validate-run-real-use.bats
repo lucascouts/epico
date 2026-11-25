@@ -1,0 +1,126 @@
+#!/usr/bin/env bats
+# validate-run.sh defects found in real use (2026-11-25 sweep,
+# .epico/docs/analise-casos-reais-2026-11-25.md, T1 and T9):
+#   - the documented E2E form ``E2E · `tool` · `path` `` was read as the tool,
+#     "test file missing: playwright" 101 times in 18 transcripts
+#   - a failed command's output was deleted, so the agent re-ran 30-min gates
+#     by hand to read it
+#   - `--only Q13` matched nothing and silently repeated the old FAIL, and a
+#     gate prefix Q1 also named Q10–Q19
+#   - the 300 s default cut real suites; a cut command now reads apart (timeout)
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  WORK=$(mktemp -d)
+  PROJ="$WORK/proj"
+  STORY="$PROJ/.epico/stories/011-cart"
+  mkdir -p "$STORY" "$PROJ/e2e" "$PROJ/tests"
+  git -C "$PROJ" init -q
+  git -C "$PROJ" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m "feat(011): cart"
+  touch "$PROJ/e2e/cart.spec.ts" "$PROJ/tests/cart_test.sh" "$PROJ/q13.ok"
+  cat > "$STORY/tasks.md" <<'EOF'
+---
+story: cart
+type: feature
+scale: standard
+engineering: project
+status: in-progress
+---
+
+# Implementation Plan - Cart
+
+## Task List
+
+- [x] 1 - Cart
+
+  - [x] 1.1 - Unit form
+    - Tests: Unit · `tests/cart_test.sh` — adds, removes
+    - Validation: `true` exits 0
+
+  - [x] 1.2 - E2E form with the tool segment
+    - Tests: E2E · `playwright` · `e2e/cart.spec.ts` — checkout path
+    - Validation: `true` exits 0
+
+  - [x] 1.3 - Covered elsewhere
+    - Tests: Covered by Task 1.1
+    - Validation: `true` exits 0
+
+  - [x] 1.4 - Fails loudly
+    - Validation: `sh -c 'echo first line of the reason; echo the real reason >&2; exit 3'` exits 0
+
+## Quality Gates
+
+- [ ] All task validations pass
+- [ ] Q1 — Lint: `true` passes
+- [ ] Q13 — Suite: `test -f q13.ok` passes
+EOF
+}
+
+teardown() { rm -rf "$WORK"; }
+
+result() { jq -r --arg i "$1" '.entries[] | select(.id == $i) | .result' "$STORY/.draft/validation-run.json"; }
+
+@test "the Tests path is the last span before the scenarios, so an E2E tool segment is not read as the path" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  [ "$(result 1.1)" = PASS ]
+  [ "$(result 1.2)" = PASS ]
+  [ "$(result 1.3)" = PASS ]
+  if jq -e '.entries[] | select(.detail | test("test file missing"))' "$STORY/.draft/validation-run.json"; then echo 'a present test file was reported missing'; return 1; fi
+  [ "$(jq -r '.entries[] | select(.id == "1.2") | .source.tests' "$STORY/.draft/validation-run.json")" = e2e/cart.spec.ts ]
+}
+
+@test "an E2E path that does not exist is still caught, under its own name" {
+  rm "$PROJ/e2e/cart.spec.ts"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  [ "$(result 1.2)" = FAIL ]
+  jq -e '.entries[] | select(.id == "1.2") | .detail == "test file missing: e2e/cart.spec.ts"' "$STORY/.draft/validation-run.json"
+}
+
+@test "a failed command keeps its whole output and names the log; a later pass removes it" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  [ "$(result 1.4)" = FAIL ]
+  [ -f "$STORY/.draft/validation-logs/1.4.log" ]
+  grep -q 'the real reason' "$STORY/.draft/validation-logs/1.4.log"
+  jq -e '.entries[] | select(.id == "1.4") | .detail | test("log: .draft/validation-logs/1.4.log")' "$STORY/.draft/validation-run.json"
+  sed -i "s/exit 3'/exit 0'/" "$STORY/tasks.md"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --only 1.4
+  [ "$(result 1.4)" = PASS ]
+  [ ! -e "$STORY/.draft/validation-logs/1.4.log" ]
+}
+
+@test "--only with an id that names no entry is bad usage and lists the valid ids" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --only 9.9
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"--only '9.9' names no entry"* ]]
+  [[ "$output" == *"1.4"* ]]
+  [[ "$output" == *"gate:Q13"* ]]
+  [ ! -f "$STORY/.draft/validation-run.json" ]
+}
+
+@test "--only takes a bare gate id, and a gate prefix matches whole tokens: Q1 is not Q13" {
+  q13() { jq -r '.entries[] | select(.id | startswith("Q13")) | .result' "$STORY/.draft/validation-run.json"; }
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  [ "$(q13)" = PASS ]
+  rm "$PROJ/q13.ok"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --only Q1
+  [ "$(q13)" = PASS ]
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --only Q13
+  [ "$(q13)" = FAIL ]
+  touch "$PROJ/q13.ok"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --only 'gate:Q13 —'
+  [ "$(q13)" = PASS ]
+}
+
+@test "a command cut by the timeout is FAIL with qualifier timeout, apart from a red one" {
+  sed -i 's/Q1 — Lint: `true`/Q1 — Lint: `sleep 5`/' "$STORY/tasks.md"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --timeout 1
+  [ "$(jq -r '.entries[] | select(.id | startswith("Q1 ")) | .qualifier' "$STORY/.draft/validation-run.json")" = timeout ]
+  [ "$(jq -r '.entries[] | select(.id == "1.4") | .qualifier' "$STORY/.draft/validation-run.json")" = null ]
+}
+
+@test "the default per-command timeout is 1800 s and validate-mode.md documents --timeout" {
+  grep -q 'TIMEOUT=1800' "$ROOT/scripts/validate-run.sh"
+  grep -q -- '--timeout' "$ROOT/references/validate-mode.md"
+}
