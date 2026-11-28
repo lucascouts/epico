@@ -10,15 +10,18 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-11-28
+
+A developer's run goes straight through and asks only what has more than one answer; a validation re-runs only what changed, and a gate already red on the base says so instead of failing the story; new projects get a `docs/` layout with `refs:` into it.
+
+**Minimum Claude Code:** 2.1.295, unchanged.
+
 ### Added
 
 - **A `docs/` layout for new projects.** `init` offers, to a project with no ROADMAP yet, a template the checkpoint and the doc writer already read: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` as an index, `docs/stages/01-foundation.md` with tasks in the five-line form, and `docs/adr/0001-…` with Enforcement and Amendments. `epico-docs-layout` writes only the missing files and refuses a project that already keeps a ROADMAP.
 - **`refs:` — the document sections a story starts from.** `refs: [ARCHITECTURE#5.2, stages/03#3.1.2, ADR-0012#decision]` in `tasks.md`; `epico-refs` resolves each to a file and a line range (a numbered heading, a stage task, or a GitHub slug), and `validate-story` warns on one that does not resolve. Refs are hints, never limits.
 - **`epico-gitpolicy` reports the `effective` policy.** An undeclared workspace is inferred as `tracked-md` when git tracks `.epico/` markdown and `local-only` otherwise; the checkpoint follows it, and the doctor's missing-`.gitpolicy` warning names it.
 - **`epico-doctor --deep`**: the checks that read across the project's documents, never run at session start — unresolved `refs:` and unknown `roadmap:` IDs in open stories, ADRs sharing a number, a `Supersedes` with no target, an untyped Enforcement line, a root doc without `version` or `as_of`, a task ID written twice, and a git policy verdict that is not consistent.
-
-### Added
-
 - **Record mode: `stories refine NNN --record` and `epico-record`.** Work done outside the run engine — inline in a worktree, by another developer — becomes one task group of closed boxes from the branch's commits, each with its files and its subject as `Commit:`, instead of a tasks.md written by hand afterwards. A refine no longer adds open boxes for committed code; the recorded story is validated like any run.
 - **`epico-validate-run --baseline`**: a gate that fails in the story is re-run on the base the story started from, in a throwaway worktree that reuses the installed dependencies. Red there too, it is `SKIP` with `red-on-base <sha>` and goes into the closing's `Not verified:` line instead of being argued in every story; green on base, it stays `FAIL` and says the story broke it; a base that cannot run the command gives no verdict.
 
@@ -1894,7 +1897,8 @@ _(Plugin `bin/` requires Claude Code v2.1.91+.)_
 - `/epic:epic stories teams {status|enable|disable}` for direct flag management.
 - Per-project opt-out via `.epic/teams-opt-out` sentinel file.
 
-[Unreleased]: https://github.com/lucascouts/epico/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/lucascouts/epico/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/lucascouts/epico/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/lucascouts/epico/compare/v0.27.1...v0.28.0
 [0.27.1]: https://github.com/lucascouts/epico/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/lucascouts/epico/compare/v0.26.1...v0.27.0
