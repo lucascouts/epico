@@ -46,3 +46,29 @@ rec() { bash "$PLUGIN_ROOT/scripts/record-validated.sh" "$STORY"; }
 @test "validate runs it before the Auditor's spawn" {
   grep -qF 'epico-validated <story-dir>' "$PLUGIN_ROOT/references/validate-mode.md"
 }
+
+# 2026-11-25 sweep (O3/A11): with the story in the main tree and the code in a
+# worktree reached through a linked .epico/, the main checkout's HEAD was recorded.
+wt_commit() { git -C "$P-wt" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "feat(001): in the worktree"; }
+
+@test "a story reached through a worktree's linked .epico/ records the worktree's HEAD" {
+  git -C "$P" worktree add -q "$P-wt" -b story
+  wt_commit
+  ln -s "$P/.epico" "$P-wt/.epico"
+  out=$(cd "$P-wt" && bash "$PLUGIN_ROOT/scripts/record-validated.sh" "$P-wt/.epico/stories/001-x")
+  story_sha=$(git -C "$P" rev-parse story) main_sha=$(git -C "$P" rev-parse HEAD)
+  git -C "$P" worktree remove --force "$P-wt"
+  [ "$(jq -r .sha <<< "$out")" = "$story_sha" ]
+  [ "$story_sha" != "$main_sha" ]
+}
+
+@test "--tree names the tree explicitly, and a caller in another repository lends it nothing" {
+  git -C "$P" worktree add -q "$P-wt" -b story
+  wt_commit
+  out=$(bash "$PLUGIN_ROOT/scripts/record-validated.sh" "$STORY" --tree "$P-wt")
+  [ "$(jq -r .sha <<< "$out")" = "$(git -C "$P" rev-parse story)" ]
+  grep -q "^tree: $P-wt$" "$STORY/.draft/validated.yaml"
+  out=$(cd "$PLUGIN_ROOT" && bash scripts/record-validated.sh "$STORY")
+  git -C "$P" worktree remove --force "$P-wt"
+  [ "$(jq -r .sha <<< "$out")" = "$(git -C "$P" rev-parse HEAD)" ]
+}

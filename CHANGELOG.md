@@ -35,6 +35,8 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Fixed
 
+- **A new story number is not one taken elsewhere.** The allocator also reads the other worktrees of the repository, the committed `.epico/` of every local and remote-tracking branch, and branch names carrying an `NNN-` segment — never fetching — and says so on stderr when a number past the local ones is taken there.
+- **`epico-validated` records the commit of the tree the code is in**: a story reached through a worktree's linked `.epico/` records that worktree's HEAD; `--tree <dir>` names it explicitly.
 - **An E2E sub-task's test path is read as the path, not the tool.** ``E2E · `playwright` · `e2e/x.spec.ts` `` failed as "test file missing: playwright".
 - **A failed validation command keeps its output** at `.draft/validation-logs/<entry>.log`, named in its detail; `--only` takes a bare gate id (`Q13`), refuses an id that names no entry, and `Q1` no longer names `Q13` — in `epico-validate-run` and in `epico-close gate:`.
 - **The identity guard lets a read with a redirection pass** (`git config user.email >/dev/null`); a write followed by one is still denied.
