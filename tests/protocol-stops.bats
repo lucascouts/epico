@@ -49,3 +49,9 @@ ROOT="$BATS_TEST_DIRNAME/.."
   grep -q 'the pre-answer is a yes to archiving, never to a guard flag' "$ROOT/references/validate-mode.md"
   grep -q '\*\*Ask anyway\*\* — with the prompt below — when the census shows deferred boxes' "$ROOT/references/validate-mode.md"
 }
+
+@test "under tracked-md a successful archive is committed by name, never .draft/ and never git add .epico" {
+  f="$ROOT/references/validate-mode.md"
+  grep -q 'an archive that succeeded is committed at once, locally, as `docs(NNN): archive story`' "$f"
+  grep -q 'never `.draft/` and never `git add .epico`' "$f"
+}

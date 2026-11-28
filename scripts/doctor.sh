@@ -106,6 +106,17 @@ if [ ! -f "$EPICO_DIR/.gitpolicy" ]; then
   add warning gitpolicy .epico/.gitpolicy "missing — init records whether .epico/ is tracked; until then it is inferred as ${inferred:-local-only} from what git tracks"
 fi
 
+# A deny rule still naming the pre-rename folder protects nothing: the archive
+# is .epico/archive/ now, and the migration never touches permission rules —
+# they are the user's to change, so the doctor only names the stale one.
+for st in "$EPICO_DIR/../.claude/settings.json" "$EPICO_DIR/../.claude/settings.local.json"; do
+  [ -f "$st" ] || continue
+  stale=$(jq -r '[.permissions.deny[]? | select(test("\\((\\./)?\\.epic/"))] | join(", ")' "$st" 2>/dev/null || true)
+  if [ -n "$stale" ]; then
+    add warning permissions ".claude/$(basename "$st")" "deny rule $stale names .epic/, which no longer exists — it protects nothing; the user changes it to Edit(.epico/archive/**)"
+  fi
+done
+
 if [ ! -f "$EPICO_DIR/EPICO.md" ]; then
   add warning index .epico/EPICO.md "missing — run epico-index"
 else

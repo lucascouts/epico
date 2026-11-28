@@ -27,7 +27,7 @@ Triggered by `/epico:epico init`. Interactive wizard to set up project configura
    - `.worktreeinclude` only for ignored files an Executor needs (`.env*`); never `.epico/`
 
    **Protected files:**
-   - The archive: offer `permissions.deny: ["Edit(.epico/archive/**)", "Write(.epico/archive/**)"]` in `.claude/settings.json` — [1] add it (default) [2] skip. Claude Code enforces a deny rule; the archive hook is best-effort and stays as a second line. `epico-archive` moves stories through Bash, which the rule does not cover, so archiving keeps working
+   - The archive: offer `permissions.deny: ["Edit(.epico/archive/**)"]` in `.claude/settings.json` — `Edit(...)` is the rule Claude Code applies to every file write; a `Write(...)` rule is never matched by its file checks and only adds a warning to every session — [1] add it (default) [2] skip. Claude Code enforces a deny rule; the archive hook is best-effort and stays as a second line. `epico-archive` moves stories through Bash, which the rule does not cover, so archiving keeps working
    - Files or patterns Claude should never modify? When the user names any, offer to add one `Edit(<pattern>)` rule per pattern to `permissions.deny` in `.claude/settings.json` — a rule Claude Code enforces, where a line in `CLAUDE.md` is only advice. Write it only on the user's yes.
 
    **Project docs — the `docs/` layout (asked only when the scan found no ROADMAP):**

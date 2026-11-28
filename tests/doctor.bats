@@ -180,3 +180,25 @@ index() { bash "$PLUGIN_ROOT/scripts/epico-index.sh" --epico-dir "$E" >/dev/null
   run doctor
   echo "$output" | jq -e '.findings[] | select(.check == "stall") | .detail | test("note 29 days ago at task 6.1") and test("validate or supersede")'
 }
+
+# 2026-11-28 real-data check: three migrated projects kept a deny rule naming
+# .epic/archive/**, so their archive had no Claude Code protection. The doctor
+# names it; permission rules are the user's to change, never the plugin's.
+@test "a deny rule naming the pre-rename .epic/ folder is a warning; the current one is not" {
+  story 001-a fast in-progress x ' '
+  index
+  mkdir -p "$WORK/.claude"
+  printf '{"permissions":{"deny":["Edit(.epic/archive/**)","Write(.epic/archive/**)"]}}\n' > "$WORK/.claude/settings.json"
+  before=$(cat "$WORK/.claude/settings.json")
+  run doctor
+  echo "$output" | jq -e '[.findings[] | select(.check == "permissions")] | length == 1 and (.[0].detail | test("Edit\\(.epic/archive/\\*\\*\\), Write\\(.epic/archive/\\*\\*\\) names .epic/"))'
+  [ "$(cat "$WORK/.claude/settings.json")" = "$before" ]
+  printf '{"permissions":{"deny":["Edit(.epico/archive/**)"]}}\n' > "$WORK/.claude/settings.json"
+  run doctor
+  echo "$output" | jq -e 'all(.findings[]; .check != "permissions")'
+}
+
+@test "init offers only the Edit deny rule for the archive" {
+  grep -q 'offer `permissions.deny: \["Edit(.epico/archive/\*\*)"\]`' "$PLUGIN_ROOT/references/init-mode.md"
+  if grep -q 'Write(.epico/archive' "$PLUGIN_ROOT/references/init-mode.md"; then echo 'the ineffective Write rule is still offered'; return 1; fi
+}

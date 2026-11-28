@@ -36,6 +36,8 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Fixed
 
+- **Under `tracked-md`, an archive is committed by name.** The move used to be left as staged renames and untracked files, with a closing that suggested `git add .epico` — which sweeps in the drafts the policy keeps out. It is now one local `docs(NNN): archive story` commit of the moved markdown, the index and the manifest.
+- **The doctor names an archive deny rule that protects nothing.** A project migrated from `.epic/` kept `Edit(.epic/archive/**)`, so its archive had no Claude Code protection; the doctor now warns and names the rule to write. Permission rules stay the user's to change — the plugin never edits them. `init` offers only `Edit(.epico/archive/**)`: a `Write(...)` rule is never matched by Claude Code's file checks and only warned on every session.
 - **A new story number is not one taken elsewhere.** The allocator also reads the other worktrees of the repository, the committed `.epico/` of every local and remote-tracking branch, and branch names carrying an `NNN-` segment — never fetching — and says so on stderr when a number past the local ones is taken there.
 - **`epico-validated` records the commit of the tree the code is in**: a story reached through a worktree's linked `.epico/` records that worktree's HEAD; `--tree <dir>` names it explicitly.
 - **An E2E sub-task's test path is read as the path, not the tool.** ``E2E · `playwright` · `e2e/x.spec.ts` `` failed as "test file missing: playwright".
