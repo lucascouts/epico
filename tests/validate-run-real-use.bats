@@ -165,8 +165,12 @@ JSON
 - [ ] Q23 — Missing target: `make chekc` passes
 - [ ] Q24 — Missing tool: `no-such-tool-xyz --all` passes
 EOF2
+  # npm and make as stubs: --dry only asks whether they resolve, and a runner's
+  # test job installs neither.
+  mkdir -p "$WORK/bin"
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/npm"; cp "$WORK/bin/npm" "$WORK/bin/make"; chmod +x "$WORK/bin/npm" "$WORK/bin/make"
   objects_before=$(git -C "$PROJ" count-objects -v | awk '/^(count|in-pack):/ {n += $2} END {print n}')
-  run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
+  PATH="$WORK/bin:$PATH" run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
   [ "$status" -eq 1 ]
   [ "$(git -C "$PROJ" count-objects -v | awk '/^(count|in-pack):/ {n += $2} END {print n}')" = "$objects_before" ]
   [ ! -e "$STORY/.draft/validation-run.json" ]
@@ -197,6 +201,8 @@ JSON
 - [ ] Q36 — Named again: `scripts/cutover.sh` is written by a sub-task
 - [ ] Q37 — Missing tool: `no-such-db-cli -c "select 1"` passes
 EOF2
-  run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
+  mkdir -p "$WORK/bin"
+  printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/npm"; cp "$WORK/bin/npm" "$WORK/bin/make"; cp "$WORK/bin/npm" "$WORK/bin/gh"; chmod +x "$WORK/bin/"*
+  PATH="$WORK/bin:$PATH" run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
   jq -e '[.problems[].id | split(" ")[0]] == ["Q37"]' <<< "$output"
 }
