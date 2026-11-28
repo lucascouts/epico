@@ -42,6 +42,15 @@ decide() {
   [ "$(decide 'npm test')" = allow ]
 }
 
+@test "I4b: a read with a redirection passes, a write followed by one is still denied (2026-11-25 sweep, A4)" {
+  [ "$(decide 'git config user.email >/dev/null && echo identity_ok')" = allow ]
+  [ "$(decide 'git config user.email 2>&1')" = allow ]
+  [ "$(decide 'git config user.name 2>/dev/null || echo none')" = allow ]
+  [ "$(decide 'git config --get user.email > /tmp/who')" = allow ]
+  [ "$(decide 'git config user.email bot@example.invalid >/dev/null')" = deny ]
+  [ "$(decide 'git config --global user.name Bot 2>&1')" = deny ]
+}
+
 @test "I5: the deny tells the model what to do instead" {
   out=$(jq -n '{tool_name: "Bash", tool_input: {command: "git -c user.email=a@example.invalid commit -m x"}}' \
     | bash "$ROOT/scripts/hook-commit-identity-guard.sh")

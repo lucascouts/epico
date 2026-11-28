@@ -49,7 +49,7 @@ The Tech Reviewer's focus areas, its measurement rule and its report format live
 - If all Tech Reviewers report PASS: proceed to next sub-task. Never ask a Tech Reviewer for more findings after a `PASS` — zero findings is a valid review, and a second ask turns the edge-case questions into a quota the reviewer fills by inventing issues
 - If any reports INCOMPLETE: tell the user what was not reviewed and why, and ask whether to proceed — an unfinished review is not a pass
 - If any report ISSUES:
-  1. Present issues to user (in `--auto` mode: attempt fix first)
+  1. Fix an issue inside the sub-task's scope without asking — its files, its requirement, its tests — and name it in one line of the group's closing. **Ask only** when a fix would widen the scope (another sub-task's files, a requirement or a contract the story does not own), or when you reject a finding: say which finding and why. A fix round the reviewer already scoped is not a decision, and the recommended answer to "fix it?" is always yes
   2. Fix them on the route the sub-task took: inline, the main agent fixes them itself; delegated, spawn a new Executor with the original task + the issues
   3. Re-run only the affected Tech Reviewers
   4. Maximum 2 fix cycles. If still failing after 2 cycles, stop and escalate to user

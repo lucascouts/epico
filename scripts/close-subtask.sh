@@ -805,6 +805,10 @@ locate_box() {
         # the caller's text is matched literally, and a reason or a gate title
         # carrying `*` or `?` cannot turn into a glob.
         [[ "$text" == "$GATE_PREFIX"* ]] || continue
+        # A prefix ending in a digit ends at a token boundary: gate:Q1 names
+        # "Q1 — …", never "Q13 — …" (2026-11-25 sweep, A5). A word prefix such
+        # as gate:All task valid still matches part of a word, as documented.
+        if [[ "$GATE_PREFIX" == *[0-9] && "${text:${#GATE_PREFIX}:1}" == [[:alnum:]] ]]; then continue; fi
         record_candidate "$lineno" "$box" "$line"
         continue
       fi
@@ -1322,6 +1326,9 @@ fi
 # the run that could have recorded it is over. An undeclared level is exempt
 # (fail-open on absence, as every field the plugin added), and so are Fast,
 # spike, experiment, tool and a --tilde close, which claims no work was done.
+# `Covered by Task X.Y` owes no Red of its own: its logic is tested by X.Y
+# (tasks.md, Tests Field; test-advisor.md never authors for it) — refused, it
+# cost 12 closes and a question each in ratatoskrr (2026-11-25 sweep, R5).
 if [[ "$FLAGS_GIVEN" -eq 0 && "$TARGET_KIND" == sub ]]; then
   RED_OWED=$(awk -v at="$LOC_LINES" '
     NR == 1 && /^---[[:space:]]*$/ { fm = 1; next }
@@ -1332,7 +1339,7 @@ if [[ "$FLAGS_GIVEN" -eq 0 && "$TARGET_KIND" == sub ]]; then
     body && (/^[[:space:]]*- \[[ x~]\] / || /^## /) { body = 0 }
     body && /^[[:space:]]+- Tests:/ { t = $0; sub(/^[^:]*:[[:space:]]*/, "", t) }
     END {
-      if (s ~ /^(standard|full)$/ && e ~ /^(project|product)$/ && t != "" && t !~ /^None([[:space:]]|$)/) print "owed"
+      if (s ~ /^(standard|full)$/ && e ~ /^(project|product)$/ && t != "" && t !~ /^None([[:space:]]|$)/ && t !~ /^Covered by[[:space:]]/) print "owed"
     }' "$TASKS_FILE" 2> /dev/null || true)
   if [[ "$RED_OWED" == owed ]]; then
     RED_ON_RECORD=$(awk -v t="$TASK_ID" '

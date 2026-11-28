@@ -4,7 +4,7 @@
 #   - a commit that forces its author: `git -c user.name=…`/`-c user.email=…`,
 #     `--author`, or GIT_AUTHOR_*/GIT_COMMITTER_* set on the command line;
 #   - writing an identity: `git config [scope] user.name|user.email <value>`.
-# Reading an identity (`git config user.email`, `--get`) passes.
+# Reading an identity (`git config user.email`, `--get`, with any redirection) passes.
 #
 # Why a hook and not only a rule: a headless run on a repository with no
 # identity committed as the account's name and e-mail, passed inline — the
@@ -25,7 +25,10 @@ REASON=""
 if printf '%s' "$CMD" | grep -Eq '(^|[;&|(`[:space:]])git[[:space:]].*commit' &&
    printf '%s' "$CMD" | grep -Eq -- '-c[[:space:]]+user\.(name|email)=|--author([=[:space:]])|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)='; then
   REASON="Commits use the identity git already has. Do not pass one on the command line."
-elif printf '%s' "$CMD" | grep -Eq '(^|[;&|(`[:space:]])git[[:space:]]+config([[:space:]]+--(global|local|system|worktree|replace-all|add))*[[:space:]]+user\.(name|email)[[:space:]]+[^;&|[:space:]]'; then
+# Redirections are dropped before the write check: `git config user.email
+# >/dev/null` is a read, yet its `>/dev/null` sat where a written value goes and
+# was denied in 10 of 27 links.avfarma sessions (2026-11-25 sweep, A4).
+elif printf '%s' "$CMD" | sed -E 's/[0-9]*(>>?|<)&?[[:space:]]*[^[:space:];&|]+//g' | grep -Eq '(^|[;&|(`[:space:]])git[[:space:]]+config([[:space:]]+--(global|local|system|worktree|replace-all|add))*[[:space:]]+user\.(name|email)[[:space:]]+[^;&|[:space:]]'; then
   REASON="Never write a git identity on the user's behalf."
 fi
 

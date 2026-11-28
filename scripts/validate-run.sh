@@ -3,7 +3,8 @@
 # Auditor's Part 1 report — so the deterministic half of validation costs seconds
 # instead of a sub-agent's turns.
 #
-#   validate-run.sh --story <dir> [--only <id,id,...> | --since-last] [--timeout <s>]
+#   validate-run.sh --story <dir> [--only <id,id,...> | --since-last | --dry] [--timeout <s>]
+#                   [--baseline [--base-ref <ref>]]
 #
 # Reads tasks.md. Every [x] sub-task's `Validation:` field is run from its first
 # backtick span — and a field with more than one span is JUDGE once that first
@@ -35,8 +36,47 @@
 # each changed path with its class are written under `scope`: the proof that
 # what was not re-run could not have changed.
 #
-# --only re-runs the named entries (sub-task ids, or gate:<text prefix>) and keeps
-# every other entry of the previous run, with no proof — for a targeted check.
+# --only re-runs the named entries (sub-task ids, gate:<text prefix>, or a bare
+# gate id such as Q13) and keeps every other entry of the previous run, with no
+# proof — for a targeted check. A gate prefix ending in a digit stops at a token
+# boundary (Q1 is not Q13), and an id that matches no entry is bad usage, listing the valid ones:
+# a silent no-match only repeated the old FAIL (links.avfarma 016, 2026-11-25 sweep).
+#
+# --timeout caps each command, default 1800 s. The old 300 s cut real suites
+# (`make check` ~11 min, `ci-local` ~26 min) in 39 transcripts of the 2026-11
+# sweep, each relaunched by hand; a cut command is FAIL with qualifier
+# `timeout`, so it reads apart from a red one. A failed command's output is kept
+# at .draft/validation-logs/<entry>.log and named in its detail, so nobody
+# re-runs a 30-min gate only to read why it failed. Each entry records its
+# `duration_s`; with no --timeout given, an entry's cap is the larger of 1800 s
+# and three times its last duration, so a 40-min suite is never cut twice.
+#
+# The host is part of the evidence: `host` records the 1-minute load and the
+# core count, a FAIL run while the load exceeded the cores says so in its
+# detail — host load from another
+# project failed gates that were green alone (2026-11-25 sweep, O2/A6/R11).
+# Nothing goes to stderr for it: a caller that merges the streams would read the
+# warning as the start of the JSON, as three CI cases did on a loaded runner.
+# .draft/validation-run.progress holds one line per entry as it starts (index,
+# total, estimate from its last duration) and a last line when the run ends:
+# the orchestrator answers "what is the status?" from it, not from a guess.
+#
+# --dry runs nothing and writes nothing: it checks that every command the plan
+# would run can run — its first word resolves, a `pnpm|npm|yarn|bun <script>`
+# names a script in package.json, a `make <target>` names a target in a
+# Makefile — and prints {story, ok, checked, problems[]}, exit 1 on a problem.
+# Phase 3 runs it so a wrong Validation line is fixed in the plan, not found by
+# the first validation (4 of 5 stories in pugacode/distrohub, 2026-11-25 D8).
+#
+# --baseline re-runs each gate that FAILed on the base the story started from
+# (the merge-base with the default branch, or --base-ref), in a throwaway
+# worktree that reuses the project's installed dependencies (node_modules,
+# .venv, venv, vendor, linked, never copied or installed). Red there too, with a
+# real failure — not 126/127 (no such command) and not a timeout, which say the
+# base could not run it — the gate is SKIP with qualifier `red-on-base <sha>`:
+# not the story's defect, and named in the closing's Not verified line instead
+# of argued again by every story. Green on base, it stays FAIL and says the
+# story broke it. The worktree is removed on exit.
 #
 # Writes .draft/validation-run.json (the machine form) and
 # .draft/validation-report.yaml (the schema validate-mode.md defines, with
@@ -50,13 +90,16 @@ set -euo pipefail
 
 usage() { sed -n '5,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-STORY="" ONLY="" SINCE=0 TIMEOUT=300
+STORY="" ONLY="" SINCE=0 DRY=0 BASELINE=0 BASE_REF="" TIMEOUT=1800 TIMEOUT_GIVEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --story) STORY="${2-}"; shift 2 ;;
     --only) ONLY="${2-}"; shift 2 ;;
     --since-last) SINCE=1; shift ;;
-    --timeout) TIMEOUT="${2-}"; shift 2 ;;
+    --dry) DRY=1; shift ;;
+    --baseline) BASELINE=1; shift ;;
+    --base-ref) BASE_REF="${2-}"; BASELINE=1; shift 2 ;;
+    --timeout) TIMEOUT="${2-}"; TIMEOUT_GIVEN=1; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "validate-run.sh: unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -78,7 +121,7 @@ STORY="$(cd "$STORY" && pwd)"
 ROOT="$(cd "$STORY/../../.." && pwd)"
 DRAFT="$STORY/.draft"
 JSON="$DRAFT/validation-run.json" YAML="$DRAFT/validation-report.yaml"
-mkdir -p "$DRAFT"
+[ "$DRY" = 1 ] || mkdir -p "$DRAFT"
 
 # One row per entry, fields split by \x1f: kind, id, box, command-or-text,
 # tests-path, commit-msg, and the whole text when it holds more than one span. Not TAB: `read` folds runs of whitespace separators,
@@ -110,7 +153,9 @@ entries() {
       val = span($0); if (val == "") val = "!" substr($0, index($0, ":") + 2)
       if (spans($0) > 1) more = substr($0, index($0, ":") + 2)
     }
-    id != "" && /^[[:space:]]+- Tests:/ { t = $0; if (index(t, "·")) { t = substr(t, index(t, "·")); tst = span(t) } }
+    # The path is the last span before the scenarios: `Type · \`path\` — …`, and an
+    # E2E line carries the tool first, `E2E · \`tool\` · \`path\` — …` (tasks.md, Tests Field).
+    id != "" && /^[[:space:]]+- Tests:/ { t = $0; if (index(t, "·")) { t = substr(t, index(t, "·")); if (index(t, " — ")) t = substr(t, 1, index(t, " — ")); tst = ""; while (match(t, /`[^`]+`/)) { tst = substr(t, RSTART + 1, RLENGTH - 2); t = substr(t, RSTART + RLENGTH) } } }
     id != "" && /^[[:space:]]+- Commit:/ { c = $0; sub(/^[^"]*"/, "", c); sub(/".*$/, "", c); cmt = c }
     END { flush() }' "$STORY/tasks.md"
 }
@@ -133,24 +178,30 @@ runnable() {  # <command> — is its first word something the shell can run?
 # a `cargo run &` inside a gate kept a captured pipe open until the timeout
 # (300 s lost in a rust run). The session is killed once the command returns,
 # so a server it started never outlives its check.
-run_cmd() {  # <command> — prints "<exit>\t<evidence line>"
-  local log sidf code evidence
+run_cmd() {  # <command> <entry id> <timeout s> [<dir>] — prints "<exit>\t<evidence line>\t<kept log, relative to the story>"
+  local log sidf code evidence kept="" name
   log="$(mktemp)" sidf="$(mktemp)"
   set +e
   # --fork makes setsid succeed even where this shell's job is a group leader;
   # the new session's leader writes its own pid, which names the group to kill.
   # shellcheck disable=SC2016  # $$ and $0 belong to the inner bash
-  (cd "$ROOT" && setsid --fork --wait bash -c 'echo "$$" > "$0"; exec timeout "$1" bash -c "$2"' "$sidf" "$TIMEOUT" "$1") </dev/null >"$log" 2>&1
+  (cd "${4:-$ROOT}" && setsid --fork --wait bash -c 'echo "$$" > "$0"; exec timeout "$1" bash -c "$2"' "$sidf" "$3" "$1") </dev/null >"$log" 2>&1
   code=$?
   set -e
   if [ -s "$sidf" ]; then kill -TERM -- "-$(cat "$sidf")" 2>/dev/null || true; fi
   if [ "$code" -eq 124 ]; then
-    evidence="timed out after ${TIMEOUT}s"
+    evidence="timed out after ${3}s"
   else
     evidence="$(tr -d '\r' < "$log" | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | runner_totals)"
   fi
-  rm -f "$log" "$sidf"
-  printf '%s\t%s\n' "$code" "$(printf '%s' "$evidence" | cut -c1-200)"
+  name="$(printf '%s' "$2" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-60)"
+  if [ "$code" -ne 0 ] && [ -s "$log" ]; then
+    mkdir -p "$DRAFT/validation-logs"; mv -f "$log" "$DRAFT/validation-logs/$name.log"; kept=".draft/validation-logs/$name.log"
+  else
+    rm -f "$log" "$DRAFT/validation-logs/$name.log"
+  fi
+  rm -f "$sidf"
+  printf '%s\t%s\t%s\n' "$code" "$(printf '%s' "$evidence" | tr '\t' ' ' | cut -c1-200)" "$kept"
 }
 
 # cargo prints one "test result:" per test binary and ends on the doc-test one,
@@ -236,12 +287,29 @@ prev_entry() {  # <kind> <id> — the previous run's entry, or nothing
   printf '%s' "$PREV" | jq -c --arg k "$1" --arg i "$2" 'first(.[] | select(.kind == $k and .id == $i)) // empty'
 }
 
+only_match() {  # <kind> <id> <want> — does one --only id name this entry?
+  local p
+  if [ "$1" = sub ]; then [ "$3" = "$2" ]; return; fi
+  case "$3" in
+    gate:*) p="${3#gate:}" ;;
+    [0-9]*.[0-9]*) return 1 ;;  # a sub-task id never names a gate
+    *) p="$3" ;;
+  esac
+  p="${p%"${p##*[![:space:]]}"}"
+  [ -n "$p" ] || return 1
+  [ "$2" = "$p" ] && return 0
+  # A prefix ending in a digit ends at a token boundary: Q1 names "Q1 — …",
+  # never "Q13 — …"; a word prefix still matches part of a word.
+  [ "${2#"$p"}" != "$2" ] || return 1
+  [[ "$p" == *[0-9] && "${2:${#p}:1}" == [[:alnum:]] ]] && return 1
+  return 0
+}
+
 selected() {  # <kind> <id> <source json> — is this entry run (again)?
   if [ -n "$ONLY" ]; then
     local want IFS=','
     for want in $ONLY; do
-      if [ "$1" = sub ] && [ "$want" = "$2" ]; then return 0; fi
-      if [ "$1" = gate ] && [ "${want#gate:}" != "$want" ] && [ "${2#"${want#gate:}"}" != "$2" ]; then return 0; fi
+      if only_match "$1" "$2" "$want"; then return 0; fi
     done
     return 1
   fi
@@ -252,7 +320,11 @@ selected() {  # <kind> <id> <source json> — is this entry run (again)?
   prev="$(prev_entry "$1" "$2")"
   [ -n "$prev" ] || return 0
   [ "$(jq -r '.result' <<< "$prev")" != FAIL ] || return 0
-  [ "$(jq -c '.source // null' <<< "$prev")" = "$3" ] || return 0
+  # Closing a gate's box after it passed is not a change to the check: compare
+  # the source with the box folded to deferred-or-not, or the run's own gate
+  # closes would make the next validation re-run every gate it just passed.
+  local norm='if . == null then null else (del(.box) + {deferred: (.box == "~")}) end'
+  [ "$(jq -c ".source // null | $norm" <<< "$prev")" = "$(jq -c "$norm" <<< "$3")" ] || return 0
   return 1
 }
 
@@ -262,8 +334,17 @@ selected() {  # <kind> <id> <source json> — is this entry run (again)?
 # the same check twice.
 declare -A RAN=()
 
+CORES="$(nproc 2>/dev/null || echo 1)"
+load1() { cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0; }
+overloaded() { awk -v l="$(load1)" -v c="$CORES" 'BEGIN { exit !(l + 0 > c + 0) }'; }
+PROGRESS="$DRAFT/validation-run.progress"
+progress() {  # <entry id> <last duration or ""> — one line as the entry starts
+  jq -nc --arg e "$1" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg est "$2" --argjson i "${IDX:-0}" --argjson n "${TOTAL:-0}" \
+    '{entry: $e, index: $i, total: $n, started_at: $at, estimate_s: (if $est == "" then null else ($est | tonumber) end)}' >> "$PROGRESS" 2>/dev/null || true
+}
+
 check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound> <source json> — prints one JSON entry
-  local kind=$1 id=$2 box=$3 val=$4 tst=$5 cmt=$6 more=$7 src=$8 result detail qualifier="" res code last first shared=""
+  local kind=$1 id=$2 box=$3 val=$4 tst=$5 cmt=$6 more=$7 src=$8 result detail qualifier="" res code last first kept="" shared="" dur=""
   if [ "$box" = "~" ]; then
     result=SKIP qualifier="$val" detail="closed without the work"
   elif [ "$box" = " " ] && [ "$kind" = sub ]; then
@@ -272,14 +353,22 @@ check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound>
     result=JUDGE detail="${val#!}"; [ -z "$detail" ] && detail="no command in the text"
   else
     if [ -n "${RAN[$val]+x}" ]; then
-      IFS=$'\x1f' read -r code last first <<< "${RAN[$val]}"
+      IFS=$'\x1f' read -r code last first kept <<< "${RAN[$val]}"
       shared=" (run once, for $first)"
     else
-      res="$(run_cmd "$val")"; code="${res%%$'\t'*}"; last="${res#*$'\t'}"
-      RAN[$val]="$code"$'\x1f'"$last"$'\x1f'"$id"
+      local cap="$TIMEOUT" pd t0
+      pd="$(prev_entry "$kind" "$id" | jq -r '.duration_s // empty' 2>/dev/null || true)"
+      if [ "$TIMEOUT_GIVEN" = 0 ] && [[ "$pd" =~ ^[0-9]+$ ]] && [ $((pd * 3)) -gt "$cap" ]; then cap=$((pd * 3)); fi
+      progress "$id" "$pd"
+      t0=$(date +%s)
+      res="$(run_cmd "$val" "$id" "$cap")"; IFS=$'\t' read -r code last kept <<< "$res"
+      dur=$(( $(date +%s) - t0 ))
+      RAN[$val]="$code"$'\x1f'"$last"$'\x1f'"$id"$'\x1f'"$kept"
     fi
     if [ "$code" -eq 0 ]; then result=PASS; else result=FAIL; fi
-    detail="\`$val\` exit $code${last:+ — $last}$shared"
+    [ "$code" -eq 124 ] && qualifier=timeout
+    if [ "$result" = FAIL ] && overloaded; then shared="$shared (host load $(load1) on $CORES cores while it ran)"; fi
+    detail="\`$val\` exit $code${last:+ — $last}${kept:+ — log: $kept}$shared"
     if [ "$result" = PASS ] && [ -n "$more" ]; then result=JUDGE detail="$detail; the rest is not run: $more"; fi
   fi
   if [ "$kind" = sub ] && { [ "$result" = PASS ] || [ "$result" = JUDGE ]; }; then
@@ -288,8 +377,9 @@ check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound>
       result=FAIL detail="commit not found: \"$cmt\""
     fi
   fi
-  jq -nc --arg kind "$kind" --arg id "$id" --arg result "$result" --arg detail "$detail" --arg q "$qualifier" --argjson source "$src" \
-    '{kind: $kind, id: $id, result: $result, qualifier: (if $q == "" then null else $q end), detail: $detail, source: $source}'
+  jq -nc --arg kind "$kind" --arg id "$id" --arg result "$result" --arg detail "$detail" --arg q "$qualifier" --argjson source "$src" --arg dur "$dur" \
+    '{kind: $kind, id: $id, result: $result, qualifier: (if $q == "" then null else $q end), detail: $detail, source: $source,
+      duration_s: (if $dur == "" then null else ($dur | tonumber) end)}'
 }
 
 write_atomic() {  # <file> — stdin to <file> through a temporary file and a rename
@@ -302,7 +392,9 @@ write_atomic() {  # <file> — stdin to <file> through a temporary file and a re
 # The fixed point of this run, and the previous run's.
 TOP="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
 HEAD_SHA="" TREE=""
-if [ -n "$TOP" ]; then
+# --dry records no fixed point: the fingerprint writes tree objects into the
+# repository, and a check that promises to write nothing must not.
+if [ -n "$TOP" ] && [ "$DRY" = 0 ]; then
   HEAD_SHA="$(git -C "$TOP" rev-parse --verify -q HEAD 2>/dev/null || true)"
   TREE="$(fingerprint)"
 fi
@@ -317,7 +409,78 @@ RULE="" REASON="" CHANGED='[]'
 [ "$SINCE" = 1 ] && scope_rule
 KEPT_NOTE="unchanged since ${PREV_HEAD:0:7}"
 
-NEW="$(entries | while IFS=$'\x1f' read -r kind id box val tst cmt more; do
+ENTRIES="$(entries)"
+if [ -n "$ONLY" ]; then
+  IFS=',' read -ra WANTS <<< "$ONLY"
+  for want in "${WANTS[@]}"; do
+    hit=0
+    while IFS=$'\x1f' read -r kind id _; do
+      if only_match "$kind" "$id" "$want"; then hit=1; break; fi
+    done <<< "$ENTRIES"
+    if [ "$hit" = 0 ]; then
+      echo "validate-run.sh: --only '$want' names no entry of $(basename "$STORY"). Valid ids:" >&2
+      while IFS=$'\x1f' read -r kind id _; do
+        [ -n "$id" ] || continue
+        if [ "$kind" = gate ]; then printf '  gate:%s\n' "$id" | cut -c1-80; else printf '  %s\n' "$id"; fi
+      done <<< "$ENTRIES" >&2
+      exit 2
+    fi
+  done
+fi
+
+# plan_problem <command> — prints why the command cannot run as written, or nothing.
+# What cannot be resolved without running is left to the run, never reported:
+# a `<placeholder>` describes a command rather than being one, `$` / `(` / a
+# backtick expand only at run time, and a span with no path, flag or operator
+# is prose in backticks. A path the story's own tasks name elsewhere is one a
+# sub-task creates. Each of these was a false report on real plans.
+plan_problem() {
+  local w first rest t mk
+  case "$1" in *'<'[A-Za-z]*'>'* | *'$'* | *'('* | *'`'*) return 0 ;; esac
+  read -ra w <<< "$(printf '%s' "$1" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*//; s/[;&|]+( |$)/ /g')"
+  first="${w[0]-}"
+  [ "${#w[@]}" -ge 2 ] || return 0  # one word is a name, not a command line: JUDGE territory
+  if ! runnable "$1"; then
+    if [[ "$first" != */* ]] && ! printf '%s' "$1" | grep -qE '(^| )--?[A-Za-z]|[|;&]'; then return 0; fi
+    if [[ "$first" == */* ]] && [ "$(grep -cF -- "$first" "$STORY/tasks.md")" -gt 1 ]; then return 0; fi
+    echo "'$first' is not a command here"; return 0
+  fi
+  case "$first" in
+    pnpm | npm | yarn | bun)
+      rest="${w[1]}"; [ "$rest" = run ] && rest="${w[2]-}"
+      case "$rest" in '' | -* | install | i | add | remove | exec | dlx | x | ci | audit | outdated | why | ls | list | update | up | create | init) return 0 ;; esac
+      [ -f "$ROOT/package.json" ] || return 0
+      jq -e --arg s "$rest" '.scripts[$s] != null' "$ROOT/package.json" >/dev/null 2>&1 ||
+        echo "package.json has no script '$rest'" ;;
+    make)
+      t=""; for rest in "${w[@]:1}"; do case "$rest" in -* | *=*) ;; *) t="$rest"; break ;; esac; done
+      [ -n "$t" ] || return 0
+      mk="$(find "$ROOT" -maxdepth 2 \( -name Makefile -o -name makefile -o -name GNUmakefile -o -name '*.mk' \) -not -path '*/node_modules/*' 2>/dev/null)"
+      if [ -z "$mk" ]; then echo "no Makefile for target '$t'"; return 0; fi
+      # shellcheck disable=SC2086  # one path per line, none with spaces at depth 2
+      grep -qE "^([^#:=]*[[:space:]])?$(printf '%s' "$t" | sed 's/[][\.*^$/]/\\&/g')([[:space:]][^#:=]*)?[[:space:]]*::?([^=]|$)" $mk 2>/dev/null ||
+        echo "no Makefile target '$t'" ;;
+  esac
+}
+
+if [ "$DRY" = 1 ]; then
+  [ -z "$ONLY" ] && [ "$SINCE" = 0 ] || { echo "validate-run.sh: --dry takes no --only or --since-last" >&2; exit 2; }
+  DRY_OUT="$(printf '%s\n' "$ENTRIES" | while IFS=$'\x1f' read -r kind id box val _; do
+    [ -n "$kind" ] && [ -n "$val" ] && [ "${val#!}" = "$val" ] && [ "$box" != "~" ] || continue
+    why="$(plan_problem "$val")"
+    jq -nc --arg id "$id" --arg c "$val" --arg p "$why" '{id: $id, command: $c, problem: (if $p == "" then null else $p end)}'
+  done | jq -sc --arg story "$(basename "$STORY")" '{story: $story, ok: (all(.[]; .problem == null)), checked: length, problems: [.[] | select(.problem)]}')"
+  printf '%s\n' "$DRY_OUT"
+  if jq -e '.ok' <<< "$DRY_OUT" >/dev/null; then exit 0; else exit 1; fi
+fi
+
+TOTAL="$(printf '%s\n' "$ENTRIES" | grep -c . || true)"
+: > "$PROGRESS"
+HOST="$(jq -nc --arg l "$(load1)" --argjson c "$CORES" '{load1: ($l | tonumber? // null), cores: $c}')"
+IDX=0
+NEW="$(printf '%s\n' "$ENTRIES" | while IFS=$'\x1f' read -r kind id box val tst cmt more; do
+  [ -n "$kind" ] || continue
+  IDX=$((IDX + 1))
   src="$(jq -nc --arg box "$box" --arg command "$val" --arg tests "$tst" --arg commit "$cmt" --arg more "$more" \
     '{box: $box, command: $command, tests: $tests, commit: $commit, more: $more}')"
   if selected "$kind" "$id" "$src"; then check "$kind" "$id" "$box" "$val" "$tst" "$cmt" "$more" "$src"
@@ -335,6 +498,41 @@ NEW="$(printf '%s' "$NEW" | jq -c '
       elif any($subs[]; .result == "JUDGE") then .result = "JUDGE" | .detail = "waits on the JUDGE sub-tasks"
       else .result = "PASS" | .detail = "no FAIL in results[]" end) | del(.kept)
     else . end)')"
+# --- Baseline: is a failing gate the story's, or the base's? -----------------
+if [ "$BASELINE" = 1 ] && printf '%s' "$NEW" | jq -e 'any(.[]; .kind == "gate" and .result == "FAIL" and .qualifier != "timeout" and .source.command != "")' >/dev/null; then
+  [ -n "$TOP" ] || { echo "validate-run.sh: --baseline needs a git work tree" >&2; exit 2; }
+  if [ -z "$BASE_REF" ]; then
+    for cand in "$(git -C "$TOP" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)" main master; do
+      [ -n "$cand" ] && git -C "$TOP" rev-parse -q --verify "$cand^{commit}" >/dev/null 2>&1 && { BASE_REF="$cand"; break; }
+    done
+  fi
+  BASE_SHA="$(git -C "$TOP" merge-base HEAD "${BASE_REF:-HEAD}" 2>/dev/null || true)"
+  [ -n "$BASE_SHA" ] || { echo "validate-run.sh: --baseline found no base commit (pass --base-ref <ref>)" >&2; exit 2; }
+  BWT="$(mktemp -d)/base"
+  trap 'git -C "$TOP" worktree remove --force "$BWT" >/dev/null 2>&1 || true; rm -rf "$(dirname "$BWT")"' EXIT
+  git -C "$TOP" worktree add -q --detach "$BWT" "$BASE_SHA" >/dev/null 2>&1 ||
+    { echo "validate-run.sh: --baseline could not check out $BASE_SHA in a worktree" >&2; exit 2; }
+  REL="${ROOT#"$TOP"}"; BROOT="$BWT$REL"
+  for dep in node_modules .venv venv vendor; do
+    if [ -e "$ROOT/$dep" ] && [ ! -e "$BROOT/$dep" ]; then ln -s "$ROOT/$dep" "$BROOT/$dep"; fi
+  done
+  SHORT="${BASE_SHA:0:7}"
+  NEW="$(printf '%s' "$NEW" | jq -c '.[]' | while IFS= read -r e; do
+    if jq -e '.kind == "gate" and .result == "FAIL" and .qualifier != "timeout" and .source.command != ""' <<< "$e" >/dev/null; then
+      cmd="$(jq -r '.source.command' <<< "$e")"; gid="$(jq -r '.id' <<< "$e")"
+      IFS=$'\t' read -r bcode blast _ <<< "$(run_cmd "$cmd" "$gid.base" "$TIMEOUT" "$BROOT")"
+      if [ "$bcode" -ne 0 ] && [ "$bcode" -ne 124 ] && [ "$bcode" -ne 126 ] && [ "$bcode" -ne 127 ]; then
+        jq -c --arg q "red-on-base $SHORT" --arg d "also red on base $SHORT (exit $bcode${blast:+ — $blast}): not the story's defect" \
+          '.result = "SKIP" | .qualifier = $q | .detail = (.detail + "; " + $d)' <<< "$e"
+      elif [ "$bcode" -eq 0 ]; then
+        jq -c --arg d "green on base $SHORT: the story broke it" '.detail = (.detail + "; " + $d)' <<< "$e"
+      else
+        jq -c --arg d "base $SHORT could not run it (exit $bcode): no verdict on the base" '.detail = (.detail + "; " + $d)' <<< "$e"
+      fi
+    else printf '%s\n' "$e"; fi
+  done | jq -sc '.')"
+fi
+
 verdict="$(printf '%s' "$NEW" | jq -r 'if any(.[]; .result == "FAIL") then "fail" elif any(.[]; .result == "JUDGE") then "pending" else "pass" end')"
 SCOPE=null
 if [ "$SINCE" = 1 ]; then
@@ -344,10 +542,11 @@ if [ "$SINCE" = 1 ]; then
 fi
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 jq -n --arg story "$(basename "$STORY")" --arg at "$NOW" --arg verdict "$verdict" --argjson entries "$NEW" \
-  --arg head "$HEAD_SHA" --arg tree "$TREE" --argjson scope "$SCOPE" \
+  --arg head "$HEAD_SHA" --arg tree "$TREE" --argjson scope "$SCOPE" --argjson host "$HOST" \
   '{story: $story, generated_at: $at, generated_by: "epico-validate-run",
     head: (if $head == "" then null else $head end), tree: (if $tree == "" then null else $tree end),
-    verdict: $verdict, scope: $scope, entries: $entries}' | write_atomic "$JSON"
+    host: $host, verdict: $verdict, scope: $scope, entries: $entries}' | write_atomic "$JSON"
+jq -nc --arg v "$verdict" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{done: true, verdict: $v, finished_at: $at}' >> "$PROGRESS" 2>/dev/null || true
 
 # JSON strings are valid YAML double-quoted scalars, so every value goes out
 # through tojson and needs no escaping of its own.

@@ -162,7 +162,7 @@ result() {  # <id> — the result the run recorded for one entry
 
 @test "rules: the orchestrator runs the script, the Auditor settles only JUDGE, one fix round" {
   v="$ROOT/references/validate-mode.md"
-  grep -q 'then run \*\*`epico-validate-run --story <dir>`\*\*' "$v"
+  grep -q 'then run \*\*`epico-validate-run --story <dir> --since-last`\*\*' "$v"
   grep -q "\*\*On its \`verdict: fail\`, spawn nothing\*\*" "$v"
   grep -q '\*\*Settle only the entries whose result is `JUDGE`\*\*' "$v"
   grep -q '\*\*The revalidation re-runs what the fix can reach, and proves the rest unchanged.\*\*' "$v"

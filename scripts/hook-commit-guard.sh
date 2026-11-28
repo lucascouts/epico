@@ -20,6 +20,17 @@
 # blocked turn after turn. With no readable transcript the guard cannot tell, and
 # checks as before rather than drop the protection.
 #
+# A group whose every sub-task is `[~]` owes nothing: a commit would claim work
+# that did not happen ("Um commit … afirmaria um ciclo que não rodou" — 28 of 56
+# blocks in bentoo were such groups). When the transcript names the stories its
+# epico-close calls closed boxes on, only those stories are checked: a session
+# running 014 was blocked 15 times over story 013 (2026-11-25 sweep, B3/A3). A
+# story argument it cannot read (a shell variable) checks every story, as before.
+# The same missing commit blocks once per session, as the first line promises:
+# each blocked reason is recorded under the session id, and a stop whose
+# reasons were all blocked before passes — re-blocking every turn cost 46 turns
+# in one avfarma session, for commits the model had reasons not to make.
+#
 # Fails open, so a guard defect never traps a turn: unreadable input, a second
 # stop attempt (stop_hook_active, the documented loop guard), no git work tree,
 # no .epico/stories, and an empty `git config user.email` — run-mode makes no
@@ -31,6 +42,8 @@ INPUT=$(cat)
 ACTIVE=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null || echo true)
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)
 TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null || true)
+SESSION=$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null | tr -cd 'A-Za-z0-9_-' || true)
+SCOPE=""  # story numbers this session closed boxes on; empty = every story
 [ "$ACTIVE" = "true" ] && exit 0
 TRANSCRIPT="${TRANSCRIPT/#\~/$HOME}"
 if [ -n "$TRANSCRIPT" ] && [ -r "$TRANSCRIPT" ]; then
@@ -38,6 +51,14 @@ if [ -n "$TRANSCRIPT" ] && [ -r "$TRANSCRIPT" ]; then
   CLOSES=$(jq -r 'select(.type == "assistant") | .message.content[]?
     | select(.type == "tool_use" and .name == "Bash") | .input.command // empty' "$TRANSCRIPT" 2>/dev/null || true)
   grep -qE '(^|[^[:alnum:]_-])(epico-close|close-subtask\.sh)' <<<"$CLOSES" || exit 0
+  ARGS=$(grep -oE '(^|[^[:alnum:]_-])(epico-close|close-subtask\.sh)[[:space:]]+[^[:space:];&|]+' <<<"$CLOSES" \
+    | sed -E 's/.*(epico-close|close-subtask\.sh)[[:space:]]+//; s/^["'"'"']//; s/["'"'"']$//' || true)
+  while IFS= read -r a; do
+    [ -n "$a" ] || continue
+    n=$(basename -- "${a%/}" | grep -oE '^[0-9]{3}' || true)
+    if [ -z "$n" ]; then SCOPE=""; break; fi
+    SCOPE="$SCOPE $n"
+  done <<<"$ARGS"
 fi
 CWD=${CWD:-$PWD}
 [ -d "$CWD" ] || exit 0
@@ -69,6 +90,7 @@ missing_commits() {
         split(num, p, "."); g = p[1] + 0; cur = g
         subs[g]++
         if (box == " ") open[g]++
+        if (box == "~") tilde[g]++
       } else {
         g = num + 0; cur = g; seen[g] = 1
         if (box == "x") hdr[g] = 1
@@ -83,6 +105,7 @@ missing_commits() {
     END {
       for (g in commit) {
         finished = hdr[g] || (subs[g] > 0 && open[g] == 0)
+        if (subs[g] > 0 && tilde[g] == subs[g]) finished = 0
         if (finished) printf "%s\t%s\n", g, commit[g]
       }
     }
@@ -93,6 +116,7 @@ REASONS=()
 for tasks in "$ROOT"/.epico/stories/*/tasks.md; do
   [ -f "$tasks" ] || continue
   story=$(basename "$(dirname "$tasks")")
+  if [ -n "$SCOPE" ] && ! grep -qw -- "${story:0:3}" <<<"$SCOPE"; then continue; fi
   while IFS=$'\t' read -r group msg; do
     [ -n "$msg" ] || continue
     # A here-string, not a pipe: grep -q exits on the first match, and under
@@ -105,6 +129,18 @@ for tasks in "$ROOT"/.epico/stories/*/tasks.md; do
 done
 
 [ ${#REASONS[@]} -eq 0 ] && exit 0
+
+if [ -n "$SESSION" ]; then
+  STATE="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/epico-commit-guard"
+  [ -d "$STATE" ] || mkdir -m 700 "$STATE" 2>/dev/null || true
+  SEEN="$STATE/$SESSION"
+  NEW=0
+  for r in "${REASONS[@]}"; do
+    grep -qxF -- "$r" "$SEEN" 2>/dev/null || NEW=1
+  done
+  [ "$NEW" = 1 ] || exit 0
+  printf '%s\n' "${REASONS[@]}" >> "$SEEN" 2>/dev/null || true
+fi
 
 LIST=$(printf -- '- %s\n' "${REASONS[@]}")
 jq -n --arg list "$LIST" '{

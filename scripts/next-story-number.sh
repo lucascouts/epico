@@ -20,6 +20,17 @@
 # much later as two stories with one identity. Both roots are scanned, and the
 # maximum across them is what `next` is derived from.
 #
+# WHY IT LOOKS BEYOND THIS TREE. A number is taken wherever a story with it
+# exists, not only here: in another worktree of the same repository, on a
+# branch another session or developer pushed, or in a branch name
+# (`feat/313-wiki`). A local-only scan handed out numbers already taken there,
+# and every story created in a multi-worktree, two-developer project had to be
+# renumbered. So the maximum also covers every `git worktree list` tree, the
+# committed .epico/stories and .epico/archive of every local and
+# remote-tracking branch, and every branch name carrying an `NNN-` segment —
+# read from what git already holds, never fetched. Outside git, or with none of
+# them, the local scan stands alone.
+#
 # WHAT "RESERVED" MEANS. Directory existence IS the reservation: a placeholder
 # `NNN-reserved/` under .epico/stories/ is what makes the number unavailable to
 # the next scan. There is no lock file and no registry to go stale — the same
@@ -74,9 +85,33 @@ json_escape() {
 pad() { printf '%03d' "$1"; }
 placeholder_name() { printf '%s-reserved' "$(pad "$1")"; }
 
-# The highest NNN- prefix in use, across both roots. 0 when the project is empty.
+# elsewhere_numbers — one story number per line, taken outside this tree.
+elsewhere_numbers() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  local prefix here wt d root sha
+  prefix=$(git rev-parse --show-prefix 2>/dev/null || true)
+  here=$(pwd -P)
+  while IFS= read -r wt; do
+    wt=${wt#worktree }
+    d="$wt/$prefix"
+    [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$here" ] && continue
+    for root in "$d.epico/stories" "$d.epico/archive"; do
+      [ -d "$root" ] && find "$root" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9]-*' -printf '%f\n' 2>/dev/null
+    done
+  done < <(git worktree list --porcelain 2>/dev/null | grep '^worktree ' || true)
+  while IFS= read -r sha; do
+    git ls-tree --name-only "$sha" "${prefix}.epico/stories/" "${prefix}.epico/archive/" 2>/dev/null | sed 's|.*/||'
+  done < <(git for-each-ref --format='%(objectname)' refs/heads refs/remotes 2>/dev/null | sort -u)
+  git for-each-ref --format='%(refname:short)' refs/heads refs/remotes 2>/dev/null | grep -oE '(^|/)[0-9]{3}-' | tr -d '/-'
+} 2>/dev/null
+
+ELSEWHERE_MAX=$( { elsewhere_numbers || true; } | grep -oE '^[0-9]{3}' | sed 's/^0*//' | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)
+ELSEWHERE_MAX=${ELSEWHERE_MAX:-0}
+
+# The highest NNN- prefix in use, across both roots and everywhere else git
+# knows of. 0 when the project is empty.
 scan_max() {
-  local max=0 root d base num
+  local max=$ELSEWHERE_MAX root d base num
   for root in "$STORIES_DIR" "$ARCHIVE_DIR"; do
     [ -d "$root" ] || continue
     for d in "$root"/*; do
@@ -158,7 +193,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+LOCAL_MAX=$(ELSEWHERE_MAX=0 scan_max)
 MAX=$(scan_max)
+if [ "$ELSEWHERE_MAX" -gt "$LOCAL_MAX" ]; then
+  printf 'next-story-number: numbers up to %s are taken outside this tree (another worktree, a branch, or a branch name)\n' "$(pad "$ELSEWHERE_MAX")" >&2
+fi
 
 if [ "$RESERVE" -eq 0 ]; then
   NEXT=$((MAX + 1))

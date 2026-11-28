@@ -106,6 +106,17 @@ if [ ! -f "$EPICO_DIR/.gitpolicy" ]; then
   add warning gitpolicy .epico/.gitpolicy "missing — init records whether .epico/ is tracked; until then it is inferred as ${inferred:-local-only} from what git tracks"
 fi
 
+# A deny rule still naming the pre-rename folder protects nothing: the archive
+# is .epico/archive/ now, and the migration never touches permission rules —
+# they are the user's to change, so the doctor only names the stale one.
+for st in "$EPICO_DIR/../.claude/settings.json" "$EPICO_DIR/../.claude/settings.local.json"; do
+  [ -f "$st" ] || continue
+  stale=$(jq -r '[.permissions.deny[]? | select(test("\\((\\./)?\\.epic/"))] | join(", ")' "$st" 2>/dev/null || true)
+  if [ -n "$stale" ]; then
+    add warning permissions ".claude/$(basename "$st")" "deny rule $stale names .epic/, which no longer exists — it protects nothing; the user changes it to Edit(.epico/archive/**)"
+  fi
+done
+
 if [ ! -f "$EPICO_DIR/EPICO.md" ]; then
   add warning index .epico/EPICO.md "missing — run epico-index"
 else
@@ -162,6 +173,16 @@ if [ -d "$EPICO_DIR/stories" ]; then
       elif [ ! -f "$TASKS" ] && [ ! -f "$S/.draft/meta.yaml" ]; then
         add error tasks "$N" "no tasks.md"
       fi
+    else
+      # A planned story nobody started is dormant too: the zero-box rule alone
+      # never saw the 39 batch stories that held 1,787 boxes and 40 authored
+      # tests, unrun for up to 34 days (2026-11-25 sweep, D6).
+      CHECKED=$(grep -cE '^[[:space:]]*- \[[xX]\]' "$TASKS" || true)
+      if [ "$CHECKED" -eq 0 ]; then
+        AGE_D=$(( (NOW - $(newest_mtime "$S")) / 86400 ))
+        [ "$AGE_D" -ge "$STALE_DAYS" ] &&
+          add warning dormant "$N" "$BOXES boxes, none closed, untouched for $AGE_D days — run it, supersede it, or archive it with --force and the reason"
+      fi
     fi
 
     case "$SCALE" in
@@ -180,7 +201,11 @@ if [ -d "$EPICO_DIR/stories" ]; then
         AGE=$(( (NOW - T_AT) / 60 ))
         if [ "$AGE" -ge "$STALL_MIN" ]; then
           WHERE=$(printf '%s' "$LAST" | jq -r '"task \(.task), step \(.step) (\(.status))"' 2>/dev/null || echo "unknown step")
-          add warning stall "$N" "in progress, last progress note ${AGE} min ago at $WHERE"
+          # Minutes past a day read as a puzzle ("41876 min ago", avfarma 081).
+          if [ "$AGE" -ge 2880 ]; then AGO="$((AGE / 1440)) days"
+          elif [ "$AGE" -ge 120 ]; then AGO="$((AGE / 60)) h"
+          else AGO="$AGE min"; fi
+          add warning stall "$N" "in progress, last progress note $AGO ago at $WHERE — resume it with run, or settle it with validate or supersede"
         fi
       fi
     fi

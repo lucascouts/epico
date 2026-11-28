@@ -41,9 +41,12 @@ has() { # has <label> <block> <keyword>
   [ -n "$default_row" ]
   has "D1 fast auto" "$default_row" "Fast"
   has "D1 fast auto" "$default_row" "auto"
+  has "D1 developer runs through" "$default_row" "developer"
+  has "D1 spike runs through" "$default_row" "spike"
   step_row=$(printf '%s' "$block" | grep -E '^\| `--step`')
   [ -n "$step_row" ]
   has "D1 step" "$step_row" "group"
+  has "D1 step any scale" "$step_row" "any scale"
 }
 
 @test "D2: Run Mode Rules promise a stop per group only under --step, and keep run-and-show" {

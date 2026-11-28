@@ -168,3 +168,52 @@ SH
   [ "$status" -eq 0 ]
   [ "$(echo "$output" | jq -r '.next')" = "$expected" ]
 }
+
+# 2026-11-25 sweep (P2): 4 of 4 stories created in a two-developer,
+# multi-worktree project collided and had to be renumbered.
+
+git_project() {  # a git repository at $WORK with .epico/ untracked
+  git -C "$WORK" init -q -b main
+  # The fixture's own identity: a runner has no global one.
+  git -C "$WORK" config user.email t@example.invalid
+  git -C "$WORK" config user.name T
+  git -C "$WORK" commit -q --allow-empty -m init
+}
+
+@test "a number taken in another worktree of the repository is not handed out" {
+  git_project
+  mkdir -p "$WORK/.epico/stories/004-here"
+  git -C "$WORK" worktree add -q "$WORK/../wt-$$" -b wt
+  mkdir -p "$WORK/../wt-$$/.epico/stories/012-there"
+  run --separate-stderr run_alloc
+  git -C "$WORK" worktree remove --force "$WORK/../wt-$$"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .next <<< "$output")" = 013 ]
+  [[ "$stderr" == *"numbers up to 012 are taken outside this tree"* ]]
+}
+
+@test "a number committed on another branch, or named by one, is not handed out" {
+  git_project
+  git -C "$WORK" switch -q -c other
+  mkdir -p "$WORK/.epico/archive/020-theirs" && touch "$WORK/.epico/archive/020-theirs/story.md"
+  git -C "$WORK" add -f .epico/archive/020-theirs/story.md
+  git -C "$WORK" commit -q -m "docs(020): their story"
+  git -C "$WORK" switch -q main
+  rm -rf "$WORK/.epico/archive/020-theirs"
+  run --separate-stderr run_alloc
+  [ "$(jq -r .next <<< "$output")" = 021 ]
+  git -C "$WORK" branch -q feat/031-wiki
+  run --separate-stderr run_alloc
+  [ "$(jq -r .next <<< "$output")" = 032 ]
+}
+
+@test "outside git, or with nothing elsewhere, the local scan stands alone and says nothing" {
+  mkdir -p "$WORK/.epico/stories/002-a"
+  run --separate-stderr run_alloc
+  [ "$(jq -r .next <<< "$output")" = 003 ]
+  [ -z "$stderr" ]
+  git_project
+  run --separate-stderr run_alloc
+  [ "$(jq -r .next <<< "$output")" = 003 ]
+  [ -z "$stderr" ]
+}

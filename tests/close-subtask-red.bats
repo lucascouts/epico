@@ -7,7 +7,7 @@
 # closes with that entry missing and the gap surfaces only at validation, as a
 # missing_red that costs a fix round.
 #
-# Exempt: Tests: None, Fast and spike, experiment and tool, a story with no
+# Exempt: Tests: None, Covered by Task X.Y, Fast and spike, experiment and tool, a story with no
 # declared engineering level (fail-open on absence), and a --tilde close.
 
 bats_require_minimum_version 1.5.0
@@ -46,6 +46,9 @@ status: in-progress
     - Validation: \`true\`
   - [ ] 1.3 - Also test-first
     - Tests: Unit · \`tests/b.bats\` — one case
+    - Validation: \`true\`
+  - [ ] 1.4 - Tested by another task
+    - Tests: Covered by Task 1.1
     - Validation: \`true\`
 
 ## Quality Gates
@@ -100,6 +103,12 @@ box_of() { grep -E "^  - \[.\] $1 " "$STORY/tasks.md" | cut -c6; }
   close 1.2
   [ "$status" -eq 0 ]
   [ "$(box_of 1.2)" = x ]
+}
+
+@test "Tests: Covered by Task X.Y closes with no entry of its own (2026-11-25 sweep, R5)" {
+  close 1.4
+  [ "$status" -eq 0 ]
+  [ "$(box_of 1.4)" = x ]
 }
 
 @test "project closes are guarded too; experiment, tool, Fast and an undeclared level are not" {

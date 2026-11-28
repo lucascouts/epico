@@ -12,7 +12,7 @@ A run that ends without a failure finishes with these steps, in this order:
 
 A run that stops on a failure makes none of them: its FAIL path already asks how to proceed.
 
-**Every closing names what was not verified — the loss annotation.** Success or failure, the closing message carries one `Not verified:` line: what this run did not check and why (no E2E tool, a sub-task closed `[~]`, a test that could not run here, a platform not exercised, a claim nobody re-ran). `Not verified: nothing — every validation, test and gate ran` is a valid line; an absent one is not. For a `layperson` requester it is one plain sentence after the closing lines, in their words — "I did not try it on a phone." A closing that reports only what passed reads as a claim that everything did.
+**Every closing names what was not verified — the loss annotation.** Success or failure, the closing message carries one `Not verified:` line: what this run did not check and why (no E2E tool, a sub-task closed `[~]`, a gate `red-on-base` — red before the story too, with its base commit —, a test that could not run here, a platform not exercised, a claim nobody re-ran). `Not verified: nothing — every validation, test and gate ran` is a valid line; an absent one is not. For a `layperson` requester it is one plain sentence after the closing lines, in their words — "I did not try it on a phone." A closing that reports only what passed reads as a claim that everything did.
 
 ### Converge
 
@@ -49,7 +49,7 @@ The question offers **one** next step, never a menu of modes: a menu hands the u
 2. **Run the rest** — the plan still holds and part of it is unrun: the last close's `census.open > 0`. The step is `/epico:epico stories NNN run all`, and the description names the open tasks. A partial run (`run N`) lands here: its open boxes are planned work, not a plan to change, and refining them would re-plan what is already planned
 3. **Validate** — otherwise: the story is finished and nothing is owed. Its pass point makes the archive offer ([validate-mode.md](validate-mode.md#archive-offer))
 
-**Archive is never this question's step.** A finished run is `done`, and `done` is not `validated`: the archive is offered after a passing validate, and a story absorbed by another reaches it through [supersede](supersede-mode.md#the-archive-offer). `archive-story.sh` enforces the same rule — without `--force <reason>` it refuses anything not `validated`.
+**Archive is never this question's step.** A finished run is `done`, and `done` is not `validated`: the archive is offered after a passing validate, and a story absorbed by another reaches it through [supersede](supersede-mode.md#the-archive-offer). `archive-story.sh` enforces the same rule — without `--force <reason>` it refuses anything not `validated`. **The Validate option carries the archive with it**: its label reads *Validate, and archive on a pass*, and accepting it is the answer to the archive offer the validation's pass point would make ([Archive Offer, pre-answered](validate-mode.md#pre-answered-from-the-run)). A failed validation archives nothing, and a pass with deferred boxes still asks — one answer settles the two steps that were always answered together.
 
 ### The question
 

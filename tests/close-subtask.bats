@@ -232,6 +232,17 @@ run_close() {
   grep -qE '^- \[x\] All task validations pass' "$STORY/tasks.md"
 }
 
+@test "a gate prefix ending in a digit stops at a token boundary: gate:Q1 is not Q13 (2026-11-25 sweep, A5)" {
+  printf -- '- [ ] Q1 — Lint passes\n- [ ] Q13 — Suite passes\n' >> "$STORY/tasks.md"
+  run_close .epico/stories/012-widget "gate:Q1"
+  [ "$status" -eq 0 ]
+  grep -qE '^- \[x\] Q1 — Lint passes' "$STORY/tasks.md"
+  grep -qE '^- \[ \] Q13 — Suite passes' "$STORY/tasks.md"
+  run_close .epico/stories/012-widget "gate:Q13"
+  [ "$status" -eq 0 ]
+  grep -qE '^- \[x\] Q13 — Suite passes' "$STORY/tasks.md"
+}
+
 @test "CRLF fixture round-trips byte-identical outside the marked line" {
   sed -i 's/$/\r/' "$STORY/tasks.md"
   TOTAL_LINES=$(wc -l < "$STORY/tasks.md")

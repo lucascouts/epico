@@ -30,6 +30,7 @@ CHECKBOX_CONSUMERS=(
   hook-commit-guard.sh
   hook-session-restore.sh
   migrate-story.sh
+  record-commits.sh
   monitor-stale.sh
   run-report.sh
   supersede-story.sh

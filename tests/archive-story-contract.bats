@@ -251,8 +251,9 @@ EOF
   run --separate-stderr bash "$ARCHIVE_SH" .epico/stories/005-hist
   [ "$status" -eq 0 ]
   [ -d "$PROJ/.epico/archive/005-hist" ]
-  git -C "$PROJ" add -A
-  git -C "$PROJ" commit -qm "archive commit"
+  # git tracks the story's markdown, so the effective policy is tracked-md and
+  # step 9 committed the archive itself.
+  [ "$(git -C "$PROJ" log -1 --format=%s)" = "docs(005): archive story" ]
   # The rename is tracked - history from before the move is reachable.
   run git -C "$PROJ" log --follow --format=%s -- .epico/archive/005-hist/story.md
   [ "$status" -eq 0 ]
@@ -271,18 +272,19 @@ EOF
   [ -z "$output" ]
 }
 
-# The `preserves git history` case above also passes with a plain `mv`. It
-# commits first (`git add -A` + commit), and git then recovers the rename by
-# CONTENT SIMILARITY - so `git log --follow` succeeds whichever
-# branch ran, and the case cannot tell `git mv` from `mv`. The cases below
-# inspect the index BEFORE anything is committed, where only `git mv` can have
-# left a trace, which is what actually pins history preservation.
+# The `preserves git history` case above also passes with a plain `mv`: the
+# commit is made, and git then recovers the rename by CONTENT SIMILARITY - so
+# `git log --follow` succeeds whichever branch ran, and the case cannot tell
+# `git mv` from `mv`. The cases below declare `local-only`, so step 9 commits
+# nothing, and inspect the index, where only `git mv` can have left a trace,
+# which is what actually pins history preservation.
 
 @test "tracked move stages the rename in git before anything is committed" {
   git -C "$PROJ" init -q
   git -C "$PROJ" config user.email test@example.com
   git -C "$PROJ" config user.name "Test"
   make_story 005-staged complete
+  printf 'local-only\n' > "$PROJ/.epico/.gitpolicy"
   git -C "$PROJ" add .epico
   git -C "$PROJ" commit -qm "seed story"
   run --separate-stderr bash "$ARCHIVE_SH" .epico/stories/005-staged
@@ -321,6 +323,7 @@ EOF
   git -C "$PROJ" config user.email test@example.com
   git -C "$PROJ" config user.name "Test"
   make_story 005-partial complete
+  printf 'local-only\n' > "$PROJ/.epico/.gitpolicy"
   git -C "$PROJ" add .epico
   git -C "$PROJ" commit -qm "seed story"
   echo 'work-tree scratch, committed nowhere' > "$PROJ/.epico/stories/005-partial/notes.md"

@@ -601,6 +601,20 @@ LEGACY
   [ "$(grep -c '^- \[[x~]\] 1\.' "$MIXED/.draft/run-report.md")" -eq 4 ]
 }
 
+@test "record-commits.sh — a recorded group lands after every box shape, numbered past them, and touches none of them" {
+  git -C "$WORK/proj" init -q
+  git -C "$WORK/proj" config user.email t@example.invalid
+  git -C "$WORK/proj" config user.name T
+  git -C "$WORK/proj" commit -q --allow-empty -m initial
+  git -C "$WORK/proj" commit -q --allow-empty -m "feat(010): recorded after the run"
+  before=$(grep -E '^[[:space:]]*- \[[ x~]\] 1(\.[0-9]+)? ' "$MIXED/tasks.md")
+  run bash "$PLUGIN_ROOT/scripts/record-commits.sh" "$MIXED" --range HEAD~1..HEAD
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '.recorded == 1 and .group == 2'
+  [ "$(grep -E '^[[:space:]]*- \[[ x~]\] 1(\.[0-9]+)? ' "$MIXED/tasks.md")" = "$before" ]
+  grep -qF -- '  - [x] 2.1 - feat(010): recorded after the run' "$MIXED/tasks.md"
+}
+
 @test "every declared consumer is compared by a case in this harness" {
   # THE LOOP CLOSER. The roster derivation reddens when a script under
   # scripts/ reads the grammar and is not on the roster. This is the other

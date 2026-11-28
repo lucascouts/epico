@@ -257,3 +257,29 @@ msg() {
   [ "$status" -eq 2 ]
   [ -z "$output" ]
 }
+
+# 2026-11-25 sweep (R4): a run that cd's into a sub-repo looked for the slug of
+# that sub-directory, found nothing, and the context band went unmeasured.
+@test "T17: the transcript is found from a sub-directory of the directory the session started in" {
+  export CLAUDE_CONFIG_DIR="$TMP/cfg"
+  mkdir -p "$TMP/ws/sub/repo"
+  ws=$(cd "$TMP/ws" && pwd)
+  slug=$(printf '%s' "$ws" | sed 's/[^a-zA-Z0-9]/-/g')
+  mkdir -p "$CLAUDE_CONFIG_DIR/projects/$slug"
+  # The sub-directory's own transcript directory exists, holding no transcript.
+  sub=$(cd "$TMP/ws/sub/repo" && pwd | sed 's/[^a-zA-Z0-9]/-/g')
+  mkdir -p "$CLAUDE_CONFIG_DIR/projects/$sub/some-session/subagents"
+  T="$CLAUDE_CONFIG_DIR/projects/$slug/s1.jsonl"
+  msg m1 false 2026-11-01T10:00:00Z 10 0 0 5
+  run bash "$SCRIPT" --project-dir "$TMP/ws/sub/repo"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .transcript <<< "$output")" = "$T" ]
+}
+
+@test "T18: with no transcript directory above it either, it still refuses with the reason" {
+  export CLAUDE_CONFIG_DIR="$TMP/empty-cfg"
+  mkdir -p "$CLAUDE_CONFIG_DIR/projects" "$TMP/ws2"
+  run bash "$SCRIPT" --project-dir "$TMP/ws2"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"or any directory above it"* ]]
+}
