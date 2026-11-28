@@ -53,8 +53,10 @@
 #
 # The host is part of the evidence: `host` records the 1-minute load and the
 # core count, a FAIL run while the load exceeded the cores says so in its
-# detail, and stderr warns before the first command — host load from another
+# detail — host load from another
 # project failed gates that were green alone (2026-11-25 sweep, O2/A6/R11).
+# Nothing goes to stderr for it: a caller that merges the streams would read the
+# warning as the start of the JSON, as three CI cases did on a loaded runner.
 # .draft/validation-run.progress holds one line per entry as it starts (index,
 # total, estimate from its last duration) and a last line when the run ends:
 # the orchestrator answers "what is the status?" from it, not from a guess.
@@ -474,9 +476,6 @@ fi
 
 TOTAL="$(printf '%s\n' "$ENTRIES" | grep -c . || true)"
 : > "$PROGRESS"
-if overloaded; then
-  echo "validate-run.sh: warning: host load $(load1) exceeds $CORES cores — timing-sensitive checks may fail for the host, not the story" >&2
-fi
 HOST="$(jq -nc --arg l "$(load1)" --argjson c "$CORES" '{load1: ($l | tonumber? // null), cores: $c}')"
 IDX=0
 NEW="$(printf '%s\n' "$ENTRIES" | while IFS=$'\x1f' read -r kind id box val tst cmt more; do
