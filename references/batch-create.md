@@ -101,7 +101,7 @@ Every clarification for every Standard/Full member goes into **one round-set**.
 
 Each approved story runs the phases its scale prescribes. Batch collapses the conversation around the pipeline; it does not shorten the pipeline.
 
-**Phase 3 runs the Test Advisor for every Standard/Full member at engineering level `project` or `product`** ([engineering-level.md](engineering-level.md)) — authored tests and `.draft/red-evidence.yaml` — before materialization; an `experiment` or `tool` member writes its tests at run time and has nothing to materialize. This is not a quality preference: Run mode's materialization guard refuses a story that arrives without it, so a batch that skipped Phase 3 would produce stories that cannot be run. Advisors for independent stories are parallel-safe and may run concurrently.
+**Phase 3 runs the Test Advisor now for the next story of each lane, at engineering level `project` or `product`** ([engineering-level.md](engineering-level.md)) — the first member of each independent dependency chain gets its authored tests and `.draft/red-evidence.yaml` before materialization. **Every other Standard/Full member stops after Phase 3's task structure** and records `phase_3: at-run` in `.draft/meta.yaml`: Run mode authors its tests at the start of its own run, against the code its predecessors left (run-mode.md, step 7). Tests written for a member that waits are written against signatures nobody has built yet, and they age while it waits; a member that is re-prioritised or superseded never pays for them. An `experiment` or `tool` member writes its tests at run time and has nothing to materialize. Advisors for independent stories are parallel-safe and may run concurrently, at most three at once.
 
 **Materialization requires a clean `validate-story.sh` pass** for that story. A story that does not validate is not materialized; it is reported `blocked` in the approval block with the validator's own error text.
 
@@ -134,6 +134,6 @@ Resume therefore stays per-story. What batch adds is one aggregated line: when s
 ## What batch does not change
 
 - Not the artifact contract — the same `story.md` / `design.md` / `tasks.md` per scale
-- Not Phase 3, not the Test Advisor, not red-evidence
+- Not what Phase 3 produces — every `project`/`product` member still gets its Test Advisor and red-evidence: the next one per lane at creation, the rest when their run starts
 - Not validation — every story passes `validate-story.sh` clean or is reported `blocked`
 - Not the EARS grammar, the checkbox grammar, or the numbering rules

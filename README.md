@@ -104,9 +104,9 @@ Artifacts live in `.epico/stories/NNN-kebab-case/`. Whether git tracks them is a
 | `/epico:epico stories` | List all stories (summary) |
 | `/epico:epico stories full` | List all stories with tasks |
 | `/epico:epico stories NNN` | Show one story in detail |
-| `/epico:epico stories run NNN` | Execute pending tasks of story NNN |
+| `/epico:epico stories run NNN` | Execute pending tasks of story NNN — straight through for a developer, a Fast story or a spike (stops on a failure or an open decision); a gate per task group otherwise |
 | `/epico:epico stories run NNN --auto` | Run non-stop, only halt on a failure or an uncovered doubt — the default for a Fast story |
-| `/epico:epico stories run NNN --step` | Gate after every task group in a Fast run |
+| `/epico:epico stories run NNN --step` | Gate after every task group, at any scale |
 | `/epico:epico stories run NNN --batch=N` | Gate every N task groups |
 | `/epico:epico stories run NNN --gate=commit` | Gate only at Commit sub-tasks |
 | `/epico:epico stories run NNN --serial` | No parallel groups — every task in order, whatever detection finds |

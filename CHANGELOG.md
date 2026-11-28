@@ -19,6 +19,9 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Changed
 
+- **A developer's run goes straight through.** A Standard or Full story whose requester is `developer` now runs like Fast and a spike: it stops on a failure or on a decision the constitution does not cover, and nowhere else. `--step` gives the per-group stops back at any scale, and the run's confirmation never recommends a stricter gating than the default.
+- **Fewer questions with one possible answer.** An in-scope tech-review finding is fixed without asking; only widening the scope or rejecting a finding asks. Under `tracked-md` the story's markdown goes into the group's commit without a question.
+- **Tests are written once, against a reviewed plan.** In a Full story the Reviewer reads the task structure before the Test Advisor writes tests for it. A batch authors tests for the next story of each lane and marks the rest `phase_3: at-run`; Run mode authors theirs when their run starts.
 - **A validation no longer re-runs what the run just proved.** The run settles its gates with one `epico-validate-run`, and the validation starts with `--since-last`: on an unchanged tree every PASS is kept and only the failures and changed lines re-run. Closing a gate's box after it passed no longer counts as a change to it. In the 2026-11 sweep the same suite ran 3–5 times per story.
 - **`epico-validate-run` sizes each command's cap from its last duration** (the larger of 1800 s and three times it, unless `--timeout` is given), records the host's load beside the result and says so on a FAIL run while the host was overloaded, and writes `.draft/validation-run.progress` so a status question is answered from it.
 - **`epico-validate-run --dry`** checks a plan's commands before they are run — a tool that is not there, a `package.json` script or a `Makefile` target that does not exist — and the plan is checked with it before approval.
