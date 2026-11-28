@@ -42,3 +42,10 @@ ROOT="$BATS_TEST_DIRNAME/.."
 @test "the plan's commands are checked with --dry before approval" {
   grep -q 'epico-validate-run --story <dir> --dry' "$ROOT/references/phase-gates.md"
 }
+
+@test "the end-of-run Validate carries the archive: one answer, a failure archives nothing, deferred boxes still ask" {
+  grep -q '\*\*The Validate option carries the archive with it\*\*' "$ROOT/references/run-end.md"
+  grep -q '^### Pre-answered from the run' "$ROOT/references/validate-mode.md"
+  grep -q 'the pre-answer is a yes to archiving, never to a guard flag' "$ROOT/references/validate-mode.md"
+  grep -q '\*\*Ask anyway\*\* — with the prompt below — when the census shows deferred boxes' "$ROOT/references/validate-mode.md"
+}

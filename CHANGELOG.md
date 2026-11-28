@@ -17,8 +17,13 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 - **`epico-gitpolicy` reports the `effective` policy.** An undeclared workspace is inferred as `tracked-md` when git tracks `.epico/` markdown and `local-only` otherwise; the checkpoint follows it, and the doctor's missing-`.gitpolicy` warning names it.
 - **`epico-doctor --deep`**: the checks that read across the project's documents, never run at session start — unresolved `refs:` and unknown `roadmap:` IDs in open stories, ADRs sharing a number, a `Supersedes` with no target, an untyped Enforcement line, a root doc without `version` or `as_of`, a task ID written twice, and a git policy verdict that is not consistent.
 
+### Added
+
+- **`epico-validate-run --baseline`**: a gate that fails in the story is re-run on the base the story started from, in a throwaway worktree that reuses the installed dependencies. Red there too, it is `SKIP` with `red-on-base <sha>` and goes into the closing's `Not verified:` line instead of being argued in every story; green on base, it stays `FAIL` and says the story broke it; a base that cannot run the command gives no verdict.
+
 ### Changed
 
+- **One answer at the end of a run: *Validate, and archive on a pass*.** Accepting it answers the archive offer too; a failed validation archives nothing, and a pass with deferred boxes still asks.
 - **A developer's run goes straight through.** A Standard or Full story whose requester is `developer` now runs like Fast and a spike: it stops on a failure or on a decision the constitution does not cover, and nowhere else. `--step` gives the per-group stops back at any scale, and the run's confirmation never recommends a stricter gating than the default.
 - **Fewer questions with one possible answer.** An in-scope tech-review finding is fixed without asking; only widening the scope or rejecting a finding asks. Under `tracked-md` the story's markdown goes into the group's commit without a question.
 - **Tests are written once, against a reviewed plan.** In a Full story the Reviewer reads the task structure before the Test Advisor writes tests for it. A batch authors tests for the next story of each lane and marks the rest `phase_3: at-run`; Run mode authors theirs when their run starts.

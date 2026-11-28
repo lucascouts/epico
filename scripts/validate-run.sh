@@ -4,6 +4,7 @@
 # instead of a sub-agent's turns.
 #
 #   validate-run.sh --story <dir> [--only <id,id,...> | --since-last | --dry] [--timeout <s>]
+#                   [--baseline [--base-ref <ref>]]
 #
 # Reads tasks.md. Every [x] sub-task's `Validation:` field is run from its first
 # backtick span — and a field with more than one span is JUDGE once that first
@@ -65,6 +66,16 @@
 # Phase 3 runs it so a wrong Validation line is fixed in the plan, not found by
 # the first validation (4 of 5 stories in pugacode/distrohub, 2026-11-25 D8).
 #
+# --baseline re-runs each gate that FAILed on the base the story started from
+# (the merge-base with the default branch, or --base-ref), in a throwaway
+# worktree that reuses the project's installed dependencies (node_modules,
+# .venv, venv, vendor, linked, never copied or installed). Red there too, with a
+# real failure — not 126/127 (no such command) and not a timeout, which say the
+# base could not run it — the gate is SKIP with qualifier `red-on-base <sha>`:
+# not the story's defect, and named in the closing's Not verified line instead
+# of argued again by every story. Green on base, it stays FAIL and says the
+# story broke it. The worktree is removed on exit.
+#
 # Writes .draft/validation-run.json (the machine form) and
 # .draft/validation-report.yaml (the schema validate-mode.md defines, with
 # verdict pass | fail | pending — pending while a JUDGE entry is open), each
@@ -77,13 +88,15 @@ set -euo pipefail
 
 usage() { sed -n '5,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-STORY="" ONLY="" SINCE=0 DRY=0 TIMEOUT=1800 TIMEOUT_GIVEN=0
+STORY="" ONLY="" SINCE=0 DRY=0 BASELINE=0 BASE_REF="" TIMEOUT=1800 TIMEOUT_GIVEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --story) STORY="${2-}"; shift 2 ;;
     --only) ONLY="${2-}"; shift 2 ;;
     --since-last) SINCE=1; shift ;;
     --dry) DRY=1; shift ;;
+    --baseline) BASELINE=1; shift ;;
+    --base-ref) BASE_REF="${2-}"; BASELINE=1; shift 2 ;;
     --timeout) TIMEOUT="${2-}"; TIMEOUT_GIVEN=1; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "validate-run.sh: unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -163,14 +176,14 @@ runnable() {  # <command> — is its first word something the shell can run?
 # a `cargo run &` inside a gate kept a captured pipe open until the timeout
 # (300 s lost in a rust run). The session is killed once the command returns,
 # so a server it started never outlives its check.
-run_cmd() {  # <command> <entry id> <timeout s> — prints "<exit>\t<evidence line>\t<kept log, relative to the story>"
+run_cmd() {  # <command> <entry id> <timeout s> [<dir>] — prints "<exit>\t<evidence line>\t<kept log, relative to the story>"
   local log sidf code evidence kept="" name
   log="$(mktemp)" sidf="$(mktemp)"
   set +e
   # --fork makes setsid succeed even where this shell's job is a group leader;
   # the new session's leader writes its own pid, which names the group to kill.
   # shellcheck disable=SC2016  # $$ and $0 belong to the inner bash
-  (cd "$ROOT" && setsid --fork --wait bash -c 'echo "$$" > "$0"; exec timeout "$1" bash -c "$2"' "$sidf" "$3" "$1") </dev/null >"$log" 2>&1
+  (cd "${4:-$ROOT}" && setsid --fork --wait bash -c 'echo "$$" > "$0"; exec timeout "$1" bash -c "$2"' "$sidf" "$3" "$1") </dev/null >"$log" 2>&1
   code=$?
   set -e
   if [ -s "$sidf" ]; then kill -TERM -- "-$(cat "$sidf")" 2>/dev/null || true; fi
@@ -474,6 +487,41 @@ NEW="$(printf '%s' "$NEW" | jq -c '
       elif any($subs[]; .result == "JUDGE") then .result = "JUDGE" | .detail = "waits on the JUDGE sub-tasks"
       else .result = "PASS" | .detail = "no FAIL in results[]" end) | del(.kept)
     else . end)')"
+# --- Baseline: is a failing gate the story's, or the base's? -----------------
+if [ "$BASELINE" = 1 ] && printf '%s' "$NEW" | jq -e 'any(.[]; .kind == "gate" and .result == "FAIL" and .qualifier != "timeout" and .source.command != "")' >/dev/null; then
+  [ -n "$TOP" ] || { echo "validate-run.sh: --baseline needs a git work tree" >&2; exit 2; }
+  if [ -z "$BASE_REF" ]; then
+    for cand in "$(git -C "$TOP" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)" main master; do
+      [ -n "$cand" ] && git -C "$TOP" rev-parse -q --verify "$cand^{commit}" >/dev/null 2>&1 && { BASE_REF="$cand"; break; }
+    done
+  fi
+  BASE_SHA="$(git -C "$TOP" merge-base HEAD "${BASE_REF:-HEAD}" 2>/dev/null || true)"
+  [ -n "$BASE_SHA" ] || { echo "validate-run.sh: --baseline found no base commit (pass --base-ref <ref>)" >&2; exit 2; }
+  BWT="$(mktemp -d)/base"
+  trap 'git -C "$TOP" worktree remove --force "$BWT" >/dev/null 2>&1 || true; rm -rf "$(dirname "$BWT")"' EXIT
+  git -C "$TOP" worktree add -q --detach "$BWT" "$BASE_SHA" >/dev/null 2>&1 ||
+    { echo "validate-run.sh: --baseline could not check out $BASE_SHA in a worktree" >&2; exit 2; }
+  REL="${ROOT#"$TOP"}"; BROOT="$BWT$REL"
+  for dep in node_modules .venv venv vendor; do
+    if [ -e "$ROOT/$dep" ] && [ ! -e "$BROOT/$dep" ]; then ln -s "$ROOT/$dep" "$BROOT/$dep"; fi
+  done
+  SHORT="${BASE_SHA:0:7}"
+  NEW="$(printf '%s' "$NEW" | jq -c '.[]' | while IFS= read -r e; do
+    if jq -e '.kind == "gate" and .result == "FAIL" and .qualifier != "timeout" and .source.command != ""' <<< "$e" >/dev/null; then
+      cmd="$(jq -r '.source.command' <<< "$e")"; gid="$(jq -r '.id' <<< "$e")"
+      IFS=$'\t' read -r bcode blast _ <<< "$(run_cmd "$cmd" "$gid.base" "$TIMEOUT" "$BROOT")"
+      if [ "$bcode" -ne 0 ] && [ "$bcode" -ne 124 ] && [ "$bcode" -ne 126 ] && [ "$bcode" -ne 127 ]; then
+        jq -c --arg q "red-on-base $SHORT" --arg d "also red on base $SHORT (exit $bcode${blast:+ — $blast}): not the story's defect" \
+          '.result = "SKIP" | .qualifier = $q | .detail = (.detail + "; " + $d)' <<< "$e"
+      elif [ "$bcode" -eq 0 ]; then
+        jq -c --arg d "green on base $SHORT: the story broke it" '.detail = (.detail + "; " + $d)' <<< "$e"
+      else
+        jq -c --arg d "base $SHORT could not run it (exit $bcode): no verdict on the base" '.detail = (.detail + "; " + $d)' <<< "$e"
+      fi
+    else printf '%s\n' "$e"; fi
+  done | jq -sc '.')"
+fi
+
 verdict="$(printf '%s' "$NEW" | jq -r 'if any(.[]; .result == "FAIL") then "fail" elif any(.[]; .result == "JUDGE") then "pending" else "pass" end')"
 SCOPE=null
 if [ "$SINCE" = 1 ]; then
