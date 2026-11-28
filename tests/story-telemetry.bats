@@ -266,6 +266,9 @@ msg() {
   ws=$(cd "$TMP/ws" && pwd)
   slug=$(printf '%s' "$ws" | sed 's/[^a-zA-Z0-9]/-/g')
   mkdir -p "$CLAUDE_CONFIG_DIR/projects/$slug"
+  # The sub-directory's own transcript directory exists, holding no transcript.
+  sub=$(cd "$TMP/ws/sub/repo" && pwd | sed 's/[^a-zA-Z0-9]/-/g')
+  mkdir -p "$CLAUDE_CONFIG_DIR/projects/$sub/some-session/subagents"
   T="$CLAUDE_CONFIG_DIR/projects/$slug/s1.jsonl"
   msg m1 false 2026-11-01T10:00:00Z 10 0 0 5
   run bash "$SCRIPT" --project-dir "$TMP/ws/sub/repo"

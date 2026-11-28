@@ -165,8 +165,10 @@ JSON
 - [ ] Q23 — Missing target: `make chekc` passes
 - [ ] Q24 — Missing tool: `no-such-tool-xyz --all` passes
 EOF2
+  objects_before=$(git -C "$PROJ" count-objects -v | sed -n 's/^count: //p;s/^in-pack: //p' | paste -sd+ | bc)
   run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
   [ "$status" -eq 1 ]
+  [ "$(git -C "$PROJ" count-objects -v | sed -n 's/^count: //p;s/^in-pack: //p' | paste -sd+ | bc)" = "$objects_before" ]
   [ ! -e "$STORY/.draft/validation-run.json" ]
   [ ! -e "$STORY/.draft" ]
   jq -e '.ok == false' <<< "$output"
@@ -178,4 +180,23 @@ EOF2
   run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
   [ "$status" -eq 0 ]
   jq -e '.ok == true and .checked >= 5' <<< "$output"
+}
+
+@test "--dry leaves to the run what it cannot resolve: placeholders, expansions, prose and a script the story creates" {
+  cat > "$PROJ/package.json" <<'JSON'
+{"scripts": {"test": "true"}}
+JSON
+  printf 'check:\n\ttrue\n' > "$PROJ/Makefile"
+  cat >> "$STORY/tasks.md" <<'EOF2'
+- [ ] Q30 — Placeholder: `gh pr view <n> --json state` passes
+- [ ] Q31 — Expansion: `make GOTOOLCHAIN=go$(sed -n 's/x//p' v.env) check` passes
+- [ ] Q32 — Variable: `make $GT check` passes
+- [ ] Q33 — Prose: `no persisted data` passes
+- [ ] Q34 — Builtin: `npm outdated; true` passes
+- [ ] Q35 — Created by the story: `scripts/cutover.sh --env staging` passes
+- [ ] Q36 — Named again: `scripts/cutover.sh` is written by a sub-task
+- [ ] Q37 — Missing tool: `no-such-db-cli -c "select 1"` passes
+EOF2
+  run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
+  jq -e '[.problems[].id | split(" ")[0]] == ["Q37"]' <<< "$output"
 }

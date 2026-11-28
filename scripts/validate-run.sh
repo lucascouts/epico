@@ -390,7 +390,9 @@ write_atomic() {  # <file> — stdin to <file> through a temporary file and a re
 # The fixed point of this run, and the previous run's.
 TOP="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)"
 HEAD_SHA="" TREE=""
-if [ -n "$TOP" ]; then
+# --dry records no fixed point: the fingerprint writes tree objects into the
+# repository, and a check that promises to write nothing must not.
+if [ -n "$TOP" ] && [ "$DRY" = 0 ]; then
   HEAD_SHA="$(git -C "$TOP" rev-parse --verify -q HEAD 2>/dev/null || true)"
   TREE="$(fingerprint)"
 fi
@@ -425,12 +427,22 @@ if [ -n "$ONLY" ]; then
 fi
 
 # plan_problem <command> — prints why the command cannot run as written, or nothing.
+# What cannot be resolved without running is left to the run, never reported:
+# a `<placeholder>` describes a command rather than being one, `$` / `(` / a
+# backtick expand only at run time, and a span with no path, flag or operator
+# is prose in backticks. A path the story's own tasks name elsewhere is one a
+# sub-task creates. Each of these was a false report on real plans.
 plan_problem() {
   local w first rest t mk
-  read -ra w <<< "$(printf '%s' "$1" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*//')"
+  case "$1" in *'<'[A-Za-z]*'>'* | *'$'* | *'('* | *'`'*) return 0 ;; esac
+  read -ra w <<< "$(printf '%s' "$1" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*//; s/[;&|]+( |$)/ /g')"
   first="${w[0]-}"
   [ "${#w[@]}" -ge 2 ] || return 0  # one word is a name, not a command line: JUDGE territory
-  if ! runnable "$1"; then echo "'$first' is not a command here"; return 0; fi
+  if ! runnable "$1"; then
+    if [[ "$first" != */* ]] && ! printf '%s' "$1" | grep -qE '(^| )--?[A-Za-z]|[|;&]'; then return 0; fi
+    if [[ "$first" == */* ]] && [ "$(grep -cF -- "$first" "$STORY/tasks.md")" -gt 1 ]; then return 0; fi
+    echo "'$first' is not a command here"; return 0
+  fi
   case "$first" in
     pnpm | npm | yarn | bun)
       rest="${w[1]}"; [ "$rest" = run ] && rest="${w[2]-}"
