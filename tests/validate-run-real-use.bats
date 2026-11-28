@@ -124,3 +124,58 @@ result() { jq -r --arg i "$1" '.entries[] | select(.id == $i) | .result' "$STORY
   grep -q 'TIMEOUT=1800' "$ROOT/scripts/validate-run.sh"
   grep -q -- '--timeout' "$ROOT/references/validate-mode.md"
 }
+
+# Wave 2 (2026-11-25 sweep, T1): validation stops redoing the run's work.
+
+@test "closing a gate's box after it passed does not make --since-last re-run it" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  sed -i 's/^- \[ \] Q1 — Lint/- [x] Q1 — Lint/' "$STORY/tasks.md"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --since-last
+  jq -e '.entries[] | select(.id | startswith("Q1 ")) | .kept != null' "$STORY/.draft/validation-run.json"
+  jq -e '.scope.rerun | index("1.4") != null' "$STORY/.draft/validation-run.json"
+}
+
+@test "each run entry records its duration, and an explicit --timeout wins over it" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  jq -e '.entries[] | select(.id == "1.1") | .duration_s | type == "number"' "$STORY/.draft/validation-run.json"
+  jq '(.entries[] | select(.id | startswith("Q1 ")) | .duration_s) = 100' "$STORY/.draft/validation-run.json" > "$WORK/j" && mv "$WORK/j" "$STORY/.draft/validation-run.json"
+  sed -i 's/Q1 — Lint: `true`/Q1 — Lint: `sleep 3`/' "$STORY/tasks.md"
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --timeout 1
+  jq -e '.entries[] | select(.id | startswith("Q1 ")) | .qualifier == "timeout" and (.detail | test("timed out after 1s"))' "$STORY/.draft/validation-run.json"
+}
+
+@test "the report records the host, and the progress file names every entry and the end" {
+  run bash "$ROOT/scripts/validate-run.sh" --story "$STORY"
+  jq -e '.host.cores >= 1 and (.host | has("load1"))' "$STORY/.draft/validation-run.json"
+  P="$STORY/.draft/validation-run.progress"
+  [ -f "$P" ]
+  jq -se 'map(select(.entry)) | (length >= 2) and (map(.total) | unique | length == 1) and (map(.index) == (map(.index) | sort))' "$P"
+  jq -se 'last | .done == true and .verdict == "fail"' "$P"
+}
+
+@test "--dry checks the plan's commands without running or writing anything" {
+  cat > "$PROJ/package.json" <<'JSON'
+{"scripts": {"test": "true", "lint": "true"}}
+JSON
+  printf 'check:\n\ttrue\n.PHONY: check\n' > "$PROJ/Makefile"
+  cat >> "$STORY/tasks.md" <<'EOF2'
+- [ ] Q20 — Unit: `npm run test` passes
+- [ ] Q21 — Typo script: `npm run tset` passes
+- [ ] Q22 — Make: `make check` passes
+- [ ] Q23 — Missing target: `make chekc` passes
+- [ ] Q24 — Missing tool: `no-such-tool-xyz --all` passes
+EOF2
+  run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
+  [ "$status" -eq 1 ]
+  [ ! -e "$STORY/.draft/validation-run.json" ]
+  [ ! -e "$STORY/.draft" ]
+  jq -e '.ok == false' <<< "$output"
+  jq -e '[.problems[].id | split(" ")[0]] | sort == ["Q21", "Q23", "Q24"]' <<< "$output"
+  jq -e '.problems[] | select(.id | startswith("Q21")) | .problem == "package.json has no script '"'"'tset'"'"'"' <<< "$output"
+}
+
+@test "--dry on a plan whose commands all resolve exits 0" {
+  run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
+  [ "$status" -eq 0 ]
+  jq -e '.ok == true and .checked >= 5' <<< "$output"
+}

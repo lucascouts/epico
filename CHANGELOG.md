@@ -19,6 +19,9 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Changed
 
+- **A validation no longer re-runs what the run just proved.** The run settles its gates with one `epico-validate-run`, and the validation starts with `--since-last`: on an unchanged tree every PASS is kept and only the failures and changed lines re-run. Closing a gate's box after it passed no longer counts as a change to it. In the 2026-11 sweep the same suite ran 3–5 times per story.
+- **`epico-validate-run` sizes each command's cap from its last duration** (the larger of 1800 s and three times it, unless `--timeout` is given), records the host's load beside the result and says so on a FAIL run while the host was overloaded, and writes `.draft/validation-run.progress` so a status question is answered from it.
+- **`epico-validate-run --dry`** checks a plan's commands before they are run — a tool that is not there, a `package.json` script or a `Makefile` target that does not exist — and the plan is checked with it before approval.
 - **`epico-validate-run` caps each command at 1800 s, not 300 s.** Real suites ran 11–40 minutes and the old cap cut them in 39 sessions of the 2026-11 sweep; a cut command is now `FAIL` with qualifier `timeout`, and `validate-mode.md` documents `--timeout` and running long validations in the background.
 - **The doctor's dormancy check sees planned stories nobody started**: boxes but none closed, untouched past `--stale-days`. A stall older than two days reads in days and names the next step.
 

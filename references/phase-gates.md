@@ -151,6 +151,8 @@ After the main agent generates the task list structure (with Objective, ToDo, Va
 > Story directory: [.epico/stories/NNN-name]
 > Project language/framework and test conventions: [detected from codebase analysis]"
 
+**Before the plan is presented for approval** — the end of Phase 3 at every scale, and after a refine that changes a Validation or gate line — run `epico-validate-run --story <dir> --dry` and fix each line it reports: a tool that is not there, a `package.json` script or a `Makefile` target that does not exist. It runs nothing and writes nothing; a wrong command left in the plan is found by the first validation instead, after the whole run.
+
 The main agent merges the Test Advisor mapping into the task list before writing tasks.md to disk. The Test Advisor writes **only** inside the story's `.draft/` directory — the authored test files under `.draft/authored-tests/` and the Red evidence in `.draft/red-evidence.yaml` — and modifies no other project file. Every Unit/Integration test it authors must be confirmed Red before Phase 3 completes; an authored Unit/Integration test that passes blocks Phase 3 until revised (up to 2 attempts) or escalated to the user. An authored E2E test is not run in Phase 3 — its Red verification is deferred to Run mode and recorded as a `red_deferred: true` entry.
 
 ### Test Advisor Lite (Fast mode)
