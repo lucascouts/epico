@@ -19,6 +19,7 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Added
 
+- **Record mode: `stories refine NNN --record` and `epico-record`.** Work done outside the run engine — inline in a worktree, by another developer — becomes one task group of closed boxes from the branch's commits, each with its files and its subject as `Commit:`, instead of a tasks.md written by hand afterwards. A refine no longer adds open boxes for committed code; the recorded story is validated like any run.
 - **`epico-validate-run --baseline`**: a gate that fails in the story is re-run on the base the story started from, in a throwaway worktree that reuses the installed dependencies. Red there too, it is `SKIP` with `red-on-base <sha>` and goes into the closing's `Not verified:` line instead of being argued in every story; green on base, it stays `FAIL` and says the story broke it; a base that cannot run the command gives no verdict.
 
 ### Changed

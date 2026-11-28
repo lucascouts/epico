@@ -57,6 +57,16 @@ So, for **each** sub-task the merge adds whose `Tests:` field is not `None`:
 
 Without the yes, the box stays open and the run reports why.
 
+## Recording Committed Work
+
+Triggered by `/epico:epico stories refine NNN --record [<range>]`, or whenever the work a refine would add is already committed: **a refine never adds open boxes for code that exists** — they would reopen a finished story for work nobody has left to do. Record it instead.
+
+1. Run `epico-record <story> [--range <base>..<head>]`. It turns the range's commits — by default those whose subject carries the story's `(NNN)` anchor, `--all` for every one — into one task group of closed boxes, each naming the files it changed and carrying its subject as `Commit:`. A subject already some box's `Commit:` is skipped, so a second call records only what is new. `--dry` shows the group without writing it.
+2. **When it created tasks.md** (the story had only `story.md`), add the Quality Gates the story's engineering level owes, from [quality-catalog.md](quality-catalog.md) — the same gates Phase 3 writes, as open boxes; the script writes only *All task validations pass*.
+3. Run `epico-validate <story-dir>`, then hand the story to validate mode as any finished run: the recorded boxes are checked by their commits and the gates by `epico-validate-run`. A recorded story is not exempt from validation — recording says what was done, validation says whether it holds.
+
+Never write a recorded `[x]` by hand: `epico-record` is the one writer of boxes from history, as `close-subtask.sh` is of boxes from a run.
+
 ## Status Census
 
 Refine is the one mode that can **add** open work to a story that already reads `done` or `validated`: a new requirement becomes a new task, and a new task is a new `- [ ]`. Nothing else in the engine does that — Run mode only ever closes boxes. So once the merged `tasks.md` is on disk (and only then: the boxes are what the census reads), census the task list and the Quality Gates, then apply the transition table in [run-status.md](run-status.md#status-transitions).

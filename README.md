@@ -109,6 +109,7 @@ Artifacts live in `.epico/stories/NNN-kebab-case/`. Whether git tracks them is a
 | `/epico:epico stories run NNN --step` | Gate after every task group, at any scale |
 | `/epico:epico stories run NNN --batch=N` | Gate every N task groups |
 | `/epico:epico stories run NNN --gate=commit` | Gate only at Commit sub-tasks |
+| `/epico:epico stories refine NNN --record` | Record work already committed on the branch as closed boxes (`epico-record`), then validate it like any run |
 | `/epico:epico stories run NNN --serial` | No parallel groups — every task in order, whatever detection finds |
 | `/epico:epico stories validate NNN` | Validate and audit NNN (one Auditor spawn) |
 | `/epico:epico stories refine NNN` | Delta refinement (versioned) |
