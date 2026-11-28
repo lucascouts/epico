@@ -50,8 +50,8 @@ ROOT="$BATS_TEST_DIRNAME/.."
   grep -q '\*\*Ask anyway\*\* — with the prompt below — when the census shows deferred boxes' "$ROOT/references/validate-mode.md"
 }
 
-@test "under tracked-md a successful archive is committed by name, never .draft/ and never git add .epico" {
+@test "under tracked-md epico-archive commits the archive itself, and a skipped commit is never followed by git add .epico" {
   f="$ROOT/references/validate-mode.md"
-  grep -q 'an archive that succeeded is committed at once, locally, as `docs(NNN): archive story`' "$f"
-  grep -q 'never `.draft/` and never `git add .epico`' "$f"
+  grep -q '\*\*Under the `tracked-md` policy `epico-archive` commits the archive itself\*\*' "$f"
+  grep -q 'never follow a skipped commit with `git add .epico`' "$f"
 }

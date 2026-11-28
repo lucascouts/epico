@@ -31,6 +31,7 @@
 #   6. move (git mv / mv)
 #   7. status: archived
 #   8. index regeneration
+#   9. commit, under the tracked-md policy only (never fails the archive)
 # Step 4 is the FIRST DESTRUCTIVE STEP, and its position is asserted in the
 # script (GUARDS_PASSED, read by BOTH of its halves), not only stated here.
 # Step 8 is LAST, and it is the one step that never rolls back: the index is a
@@ -95,6 +96,7 @@ INDEX_STATE="skipped"  # ok | regen-failed | skipped (step 8 never ran)
                        # written by step 8 itself — see regenerate_index.
 SECRETS_JSON='{}'      # filled by the secrets guard (step 3)
 MANIFEST_JSON='{}'     # filled by the manifest step (step 5)
+COMMIT_JSON='null'     # filled by step 9: {sha} or {sha: null, skipped: <why>}
 # guard.violations[] holds RENDERED JSON OBJECTS — {file, size, reason} — not
 # raw strings: every offender is reported with its size and its reason, and a
 # consumer that has to parse those back out of one prose sentence is a consumer
@@ -252,7 +254,8 @@ emit_report() {
   "secrets": $SECRETS_JSON,
   "index": "$(json_escape "$INDEX_STATE")",
   "overrides_used": $overrides,
-  "manifest_entry": $MANIFEST_JSON
+  "manifest_entry": $MANIFEST_JSON,
+  "commit": $COMMIT_JSON
 }
 JSON
 }
@@ -3316,6 +3319,49 @@ fi
 printf 'archive-story: index=%s generator=%s epico_dir=%s%s\n' \
   "$INDEX_STATE" "${INDEX_SCRIPT:-(not found)}" "$EPICO_DIR" \
   "${INDEX_ERR:+ reason=$INDEX_ERR (the move STANDS — the block is regenerated from disk state, so the next run repairs it)}" >&2
+
+# ============================================================================
+# STEP 9 — COMMIT (tracked-md only)
+# ============================================================================
+# Under the tracked-md policy the archive belongs in git, so it is committed
+# here, locally, by name: the moved story markdown, the index and the manifest —
+# never .draft/ by an add of ours. Left to a rule, the commit was made in one
+# of two runs; the other ended with staged renames and a suggestion to
+# `git add .epico`, which sweeps in the drafts the policy keeps out. Skipped,
+# with the reason in the report, when the policy is not tracked-md, git has no
+# identity (no commit is made with one the script supplies), or anything outside
+# this archive is already staged — the user's staged work is never swept in.
+# Like step 8 it never changes the verdict: the archive stands either way.
+commit_skip() { COMMIT_JSON="{\"sha\": null, \"skipped\": \"$(json_escape "$1")\"}"; }
+commit_archive() {
+  local root top rel policy num p staged sha
+  local -a paths=()
+  root=$(dirname "$EPICO_DIR")
+  top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null) || { commit_skip "not a git work tree"; return 0; }
+  [[ -n "$INDEX_SCRIPT" ]] || { commit_skip "the plugin's scripts directory is unknown"; return 0; }
+  policy=$( (cd "$root" && bash "$(dirname "$INDEX_SCRIPT")/epico-gitpolicy.sh" 2>/dev/null) | jq -r '.effective // empty' 2>/dev/null || true)
+  [[ "$policy" == tracked-md ]] || { commit_skip "the effective git policy is ${policy:-unknown}, not tracked-md"; return 0; }
+  [[ -n "$(git -C "$top" config user.email 2>/dev/null || true)" ]] || { commit_skip "git has no user.email: no commit is made with an identity the script supplies"; return 0; }
+  rel=$(realpath --relative-to="$top" "$EPICO_DIR" 2>/dev/null) || { commit_skip "cannot place .epico/ inside the repository"; return 0; }
+  staged=$(git -C "$top" diff --cached --name-only 2>/dev/null | grep -vE "^$rel/(stories|archive)/$STORY_ID/|^$rel/EPICO\.md$|^$rel/archive/manifest\.yaml$" || true)
+  if [[ -n "$staged" ]]; then commit_skip "other changes are already staged ($(printf '%s' "$staged" | head -n 3 | paste -sd, -)); commit by hand"; return 0; fi
+  for p in story.md design.md tasks.md; do [[ -f "$ARCHIVE_DIR/$STORY_ID/$p" ]] && paths+=("$ARCHIVE_DIR/$STORY_ID/$p"); done
+  [[ -f "$EPICO_DIR/EPICO.md" ]] && paths+=("$EPICO_DIR/EPICO.md")
+  [[ -f "$ARCHIVE_DIR/manifest.yaml" ]] && paths+=("$ARCHIVE_DIR/manifest.yaml")
+  git -C "$top" add -- "${paths[@]}" 2>/dev/null || { commit_skip "git add failed"; return 0; }
+  # A tracked story's old location: its removal is part of the move.
+  git -C "$top" add -u -- "$EPICO_DIR/stories/$STORY_ID" 2>/dev/null || true
+  if git -C "$top" diff --cached --quiet 2>/dev/null; then commit_skip "nothing to commit"; return 0; fi
+  num=${STORY_ID%%-*}
+  if git -C "$top" commit -q -m "docs($num): archive story" 2>/dev/null; then
+    sha=$(git -C "$top" rev-parse --short HEAD 2>/dev/null || true)
+    COMMIT_JSON="{\"sha\": \"$(json_escape "$sha")\"}"
+  else
+    commit_skip "git commit failed (a hook, or nothing staged)"
+  fi
+}
+commit_archive
+printf 'archive-story: commit=%s\n' "$COMMIT_JSON" >&2
 
 printf 'Archived: %s -> %s\n' "$STORY_PATH" "$ARCHIVE_DIR/$STORY_ID" >&2
 emit_report
