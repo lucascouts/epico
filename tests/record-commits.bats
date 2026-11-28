@@ -13,6 +13,9 @@ setup() {
   P="$WORK/proj"
   mkdir -p "$P"
   git -C "$P" init -q -b main
+  # The fixture's own identity: a runner has no global one.
+  git -C "$P" config user.email t@example.invalid
+  git -C "$P" config user.name T
   printf '.epico/\n' > "$P/.gitignore"
   git -C "$P" add .gitignore
   git -C "$P" commit -q -m "chore: base"

@@ -174,6 +174,9 @@ SH
 
 git_project() {  # a git repository at $WORK with .epico/ untracked
   git -C "$WORK" init -q -b main
+  # The fixture's own identity: a runner has no global one.
+  git -C "$WORK" config user.email t@example.invalid
+  git -C "$WORK" config user.name T
   git -C "$WORK" commit -q --allow-empty -m init
 }
 

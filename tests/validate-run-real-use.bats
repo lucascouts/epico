@@ -165,10 +165,10 @@ JSON
 - [ ] Q23 — Missing target: `make chekc` passes
 - [ ] Q24 — Missing tool: `no-such-tool-xyz --all` passes
 EOF2
-  objects_before=$(git -C "$PROJ" count-objects -v | sed -n 's/^count: //p;s/^in-pack: //p' | paste -sd+ | bc)
+  objects_before=$(git -C "$PROJ" count-objects -v | awk '/^(count|in-pack):/ {n += $2} END {print n}')
   run --separate-stderr bash "$ROOT/scripts/validate-run.sh" --story "$STORY" --dry
   [ "$status" -eq 1 ]
-  [ "$(git -C "$PROJ" count-objects -v | sed -n 's/^count: //p;s/^in-pack: //p' | paste -sd+ | bc)" = "$objects_before" ]
+  [ "$(git -C "$PROJ" count-objects -v | awk '/^(count|in-pack):/ {n += $2} END {print n}')" = "$objects_before" ]
   [ ! -e "$STORY/.draft/validation-run.json" ]
   [ ! -e "$STORY/.draft" ]
   jq -e '.ok == false' <<< "$output"

@@ -14,6 +14,9 @@ setup() {
   PROJ="$WORK/proj"
   mkdir -p "$PROJ"
   git -C "$PROJ" init -q -b main
+  # The fixture's own identity: a runner has no global one.
+  git -C "$PROJ" config user.email t@example.invalid
+  git -C "$PROJ" config user.name T
   printf 'node_modules/\n.epico/\n*.flag\n' > "$PROJ/.gitignore"
   printf 'v1\n' > "$PROJ/app.txt"
   git -C "$PROJ" add -A
