@@ -72,3 +72,22 @@ wt_commit() { git -C "$P-wt" -c user.email=t@t -c user.name=t commit -q --allow-
   git -C "$P" worktree remove --force "$P-wt"
   [ "$(jq -r .sha <<< "$out")" = "$(git -C "$P" rev-parse HEAD)" ]
 }
+
+@test "the archive-on-pass marker is consumed into archive_on_pass: true" {
+  mkdir -p "$STORY/.draft"
+  printf 'answered_at: x\n' > "$STORY/.draft/archive-on-pass"
+  run rec
+  [ "$status" -eq 0 ]
+  grep -qx 'archive_on_pass: true' "$STORY/.draft/validated.yaml"
+  echo "$output" | jq -e '.archive_on_pass == true'
+  [ ! -e "$STORY/.draft/archive-on-pass" ]
+}
+
+@test "a validation started without the marker records archive_on_pass: false" {
+  mkdir -p "$STORY/.draft"
+  printf 'answered_at: x\n' > "$STORY/.draft/archive-on-pass"
+  rec >/dev/null
+  run rec
+  grep -qx 'archive_on_pass: false' "$STORY/.draft/validated.yaml"
+  echo "$output" | jq -e '.archive_on_pass == false'
+}

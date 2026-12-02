@@ -10,6 +10,10 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+### Fixed
+
+- **Accepting *Validate, and archive on a pass* is kept as a file, not a memory.** A new `PostToolUse` hook on `AskUserQuestion` writes `.draft/archive-on-pass` when the chosen option's description begins with `/epico:epico stories validate NNN`; `epico-validated` consumes it into `archive_on_pass` in `.draft/validated.yaml` and its JSON, and the pass point archives on `true` without asking. In links.avfarma 020 on 0.29.0 the label lost the archive half and the archive was asked a second time. A validation started any other way records `false` and still asks.
+
 ## [0.29.0] — 2026-11-28
 
 A developer's run goes straight through and asks only what has more than one answer; a validation re-runs only what changed, and a gate already red on the base says so instead of failing the story; new projects get a `docs/` layout with `refs:` into it.

@@ -352,7 +352,7 @@ Offer when **both** hold:
 
 ### Pre-answered from the run
 
-When this validation was started by the run's end-of-run answer *Validate, and archive on a pass* ([run-end.md](run-end.md#which-step--one-decided-by-the-storys-state)), the offer is already answered: once the gate above holds, run `epico-archive <story>` with no flags and report it, without asking again. **Ask anyway** — with the prompt below — when the census shows deferred boxes, so the user accepts with the outstanding work in view; a validation started any other way (`/epico:epico stories validate NNN`) asks as below. A blocked archive is reported exactly as below: the pre-answer is a yes to archiving, never to a guard flag.
+When this validation was started by the run's end-of-run answer *Validate, and archive on a pass* ([run-end.md](run-end.md#which-step--one-decided-by-the-storys-state)), the offer is already answered: once the gate above holds, run `epico-archive <story>` with no flags and report it, without asking again. **The answer is read from a file, not recalled**: `.draft/validated.yaml` reads `archive_on_pass: true` — `epico-validated`, run before the Auditor, consumed the marker the hook wrote from the user's answer, and printed the same field in its JSON. `false` asks as below, even when the conversation seems to say otherwise; in links.avfarma 020 (0.29.0) the remembered version was lost and the archive asked twice. **Ask anyway** — with the prompt below — when the census shows deferred boxes, so the user accepts with the outstanding work in view; a validation started any other way (`/epico:epico stories validate NNN`) asks as below. A blocked archive is reported exactly as below: the pre-answer is a yes to archiving, never to a guard flag.
 
 ### The prompt
 
