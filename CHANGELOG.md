@@ -10,6 +10,12 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-02
+
+A written plan runs as lanes, one worktree, branch and session each; a story can be parked with its reason; accepting *Validate, and archive on a pass* is kept as a file, so the archive is never asked twice.
+
+**Minimum Claude Code:** 2.1.295, unchanged.
+
 ### Added
 
 - **Lanes: `/epico:epico lanes <plan>` and `epico-lanes`.** A written plan becomes one atomic story per lane, proposed from the files each part touches and confirmed once. `epico-lanes` gives each lane its worktree, a `lane/<plan>/<id>-<slug>` branch — stacked on its one dependency, or waiting on base for two or more — the `.epico` link (local-only) or a commit of the stories (tracked-md), and a port (`port_base + 10·id`) written to an ignored `.env.local` when it is free. The closing prints one command per lane, to run in its own session, and the merge order; each lane opens its own PR, and merging stays the user's. The owner had rebuilt this by hand in three projects (2026-11 sweep).
@@ -1907,7 +1913,8 @@ _(Plugin `bin/` requires Claude Code v2.1.91+.)_
 - `/epic:epic stories teams {status|enable|disable}` for direct flag management.
 - Per-project opt-out via `.epic/teams-opt-out` sentinel file.
 
-[Unreleased]: https://github.com/lucascouts/epico/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/lucascouts/epico/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/lucascouts/epico/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/lucascouts/epico/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/lucascouts/epico/compare/v0.27.1...v0.28.0
 [0.27.1]: https://github.com/lucascouts/epico/compare/v0.27.0...v0.27.1
