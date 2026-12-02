@@ -710,6 +710,13 @@ TASKS_FILE="$STORY_PATH/tasks.md"
 if [[ ! -f "$TASKS_FILE" ]]; then
   refuse "story '$STORY_ID' has no tasks.md ('$TASKS_FILE') — there is no box to close; nothing was modified"
 fi
+# A parked story was set aside on purpose (park-story.sh). Closing a box on it
+# would flip it back to in-progress behind the owner's decision; resuming is a
+# decision of its own.
+if sed -n '1,/^---\r\{0,1\}$/{/^status:[[:space:]]*parked[[:space:]\r]*$/p;}' "$TASKS_FILE" 2>/dev/null | grep -q . &&
+  head -1 "$TASKS_FILE" | grep -Eq $'^---\r?$'; then
+  refuse "story '$STORY_ID' is parked — resume it first with 'epico-park ${STORY_ID%%-*} --resume'; nothing was modified"
+fi
 # `[[ -f ]]` says the file EXISTS, not that it can be opened. Checked here, once
 # and early, because a failed redirection at top level under `set -e` would end
 # the run with no JSON on stdout at all — the one thing the output contract

@@ -230,7 +230,7 @@ A failed run **writes no status and makes no offer** — rule 3 below, reached a
 
 ## Status Transition (`validated`)
 
-Validate mode owns exactly one of the six `status:` values — `validated` — and writes it at exactly one point: a passing verdict. It never writes any of the other five; those belong to CREATE, RUN, the supersede operation and the archive operation. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
+Validate mode owns exactly one of the seven `status:` values — `validated` — and writes it at exactly one point: a passing verdict. It never writes any of the other six; those belong to CREATE, RUN, the supersede, archive and park operations. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
 
 **The write mechanism is defined once**, in [run-status.md](run-status.md#status-transitions) — `Edit` on the frontmatter line and never `Write`, the same value in every artifact that carries frontmatter, the `Edit` adding the field on a legacy story that never had one. Validate mode reuses it unchanged; restating it here is exactly how the two copies would drift apart. A failed write is reported and the flow continues: `status:` is advisory metadata and must never change, delay or block the verdict it is recording.
 

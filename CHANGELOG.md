@@ -10,6 +10,10 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+### Added
+
+- **`epico-park NNN --reason "…"` — a story set aside on purpose.** It writes `status: parked` with the reason and the date; the index shows `parked: <reason>`, the doctor stops calling it dormant or stalled and offers parking for the stories it does flag, `epico-close` refuses a box on it, and `epico-archive` takes it without `--force`, recording `forced_reason: parked: <reason>`. `--resume` writes back the status the boxes give. The 2026-11 sweep found abandoned stories at 9/33 and 87–97 % sitting live for weeks with no exit but a forced archive.
+
 ### Fixed
 
 - **Accepting *Validate, and archive on a pass* is kept as a file, not a memory.** A new `PostToolUse` hook on `AskUserQuestion` writes `.draft/archive-on-pass` when the chosen option's description begins with `/epico:epico stories validate NNN`; `epico-validated` consumes it into `archive_on_pass` in `.draft/validated.yaml` and its JSON, and the pass point archives on `true` without asking. In links.avfarma 020 on 0.29.0 the label lost the archive half and the archive was asked a second time. A validation started any other way records `false` and still asks.

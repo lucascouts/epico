@@ -615,6 +615,16 @@ LEGACY
   grep -qF -- '  - [x] 2.1 - feat(010): recorded after the run' "$MIXED/tasks.md"
 }
 
+@test "park-story.sh — resume reads the same census: an open [ ] keeps the story in-progress, boxes untouched" {
+  before=$(grep -E '^[[:space:]]*- \[[ x~]\]' "$MIXED/tasks.md")
+  run bash "$PLUGIN_ROOT/scripts/park-story.sh" "$MIXED" --reason 'set aside'
+  [ "$status" -eq 0 ]
+  run bash "$PLUGIN_ROOT/scripts/park-story.sh" "$MIXED" --resume
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '.status == "in-progress"'
+  [ "$(grep -E '^[[:space:]]*- \[[ x~]\]' "$MIXED/tasks.md")" = "$before" ]
+}
+
 @test "every declared consumer is compared by a case in this harness" {
   # THE LOOP CLOSER. The roster derivation reddens when a script under
   # scripts/ reads the grammar and is not on the roster. This is the other

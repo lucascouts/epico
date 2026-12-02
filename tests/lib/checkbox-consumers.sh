@@ -32,6 +32,7 @@ CHECKBOX_CONSUMERS=(
   migrate-story.sh
   record-commits.sh
   monitor-stale.sh
+  park-story.sh
   run-report.sh
   supersede-story.sh
   validate-run.sh

@@ -49,7 +49,7 @@ Loaded before any story artifact is created or refined: where artifacts go, how 
 - Maximum 10 history entries; older entries: "see git history" — **unless the artifacts are not in git, in which case the cap does not apply.** The rule relegates old entries, and relegation needs somewhere to relegate them *to*. Where `.epico/` is gitignored — the default this plugin ships, and verifiable with `git ls-files .epico/` returning nothing — dropping the eleventh entry destroys it instead of moving it, and the escape hatch the rule names does not exist. Check before trimming; a story that has genuinely been refined eleven times keeps eleven entries, and that is not a violation. Where the artifacts *are* tracked, the cap holds as written
 - All files in a story share the same version number
 
-The `status:` field, its six values and who writes each: [lifecycle-status.md](lifecycle-status.md).
+The `status:` field, its seven values and who writes each: [lifecycle-status.md](lifecycle-status.md).
 
 ## Reading files back
 
