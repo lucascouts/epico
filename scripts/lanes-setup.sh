@@ -116,8 +116,13 @@ if [ "$POLICY" = tracked-md ] && ! $DRY; then
       die "the lane stories are uncommitted and HEAD is not '$BASE' — commit them on '$BASE' first" 3
     [ -n "$(git -C "$ROOT" diff --cached --name-only)" ] && die "other changes are staged — commit or unstage them first" 3
     git -C "$ROOT" config user.email >/dev/null || die "no git identity — set user.email, then re-run" 3
-    git -C "$ROOT" add -- "${paths[@]}" ':(exclude)**/.draft/**' 2>/dev/null || git -C "$ROOT" add -- "${paths[@]}"
-    git -C "$ROOT" commit -q -m "docs(lanes): plan $NAME" -- "${paths[@]}" || die "commit of the lane stories failed" 3
+    # The stories' markdown, listed file by file: an `:(exclude)` pathspec for
+    # .draft/ added nothing at all under git 2.53 (the runner's), exit 0.
+    mds=()
+    while IFS= read -r f; do mds+=("$f"); done < <(cd "$ROOT" && find "${paths[@]}" -type f -name '*.md' -not -path '*/.draft/*' | sort)
+    [ "${#mds[@]}" -gt 0 ] || die "the lane stories have no markdown to commit" 3
+    git -C "$ROOT" add -- "${mds[@]}" || die "git add of the lane stories failed" 3
+    git -C "$ROOT" commit -q -m "docs(lanes): plan $NAME" -- "${mds[@]}" || die "commit of the lane stories failed" 3
     COMMITTED=$(git -C "$ROOT" rev-parse --short HEAD | jq -R .)
   fi
 fi

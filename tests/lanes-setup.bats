@@ -102,11 +102,13 @@ lanes() { bash "$PLUGIN_ROOT/scripts/lanes-setup.sh" "$@"; }
   printf '.env.local\n.epico/**/.draft/\n' > .gitignore
   printf 'tracked-md\n' > .epico/.gitpolicy
   git add .gitignore .epico/.gitpolicy && git commit -q -m policy
+  mkdir -p .epico/stories/031-search/.draft && echo scratch > .epico/stories/031-search/.draft/notes.md
   run --separate-stderr lanes "$PLAN"
   echo "stderr: $stderr"
   [ "$status" -eq 0 ]
   echo "$output" | jq -e '.policy == "tracked-md" and .committed != null'
   [ "$(git log -1 --format=%s main)" = "docs(lanes): plan wave" ]
+  [ "$(git show --name-only --format= main | sort | tr '\n' ' ')" = ".epico/stories/031-search/tasks.md .epico/stories/032-export/tasks.md .epico/stories/033-report/tasks.md " ]
   [ -f "$WORK/proj-lanes/wave-3/.epico/stories/033-report/tasks.md" ]
   [ ! -L "$WORK/proj-lanes/wave-3/.epico" ]
 }
