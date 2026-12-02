@@ -2,8 +2,8 @@
 name: epico
 description: >
   Structured story creation, management, and execution for features and
-  bugfixes — requirements, design, task breakdown, and implementation
-  with scale-adaptive intelligence. Trigger for "let's plan this before
+  bugfixes — requirements, design, task breakdown, and implementation.
+  Trigger for "let's plan this before
   coding", "break this into tasks", or any request to formalize
   development work. Use when asked to: create, refine, or expand a
   story; list or manage existing stories; run/execute tasks from a
@@ -11,13 +11,14 @@ description: >
   management modes: init, instant for disposable work that nobody will
   maintain, migrate a story to the current format,
   create --batch to draft many stories from one document, archive,
-  supersede, from-memory to draft a story from a memory proposal, and
+  supersede, lanes to run a plan one session per lane,
+  from-memory to draft a story from a memory proposal, and
   sync-docs to turn findings into a doc diff, checkpoint to close a ROADMAP stage. Also trigger when the user says "create an epic
   for X", "document this feature", "structure this sprint", "what
   needs to be done to implement X?", "list stories", "run story",
   "execute tasks", "validate implementation" — even without saying
   "epic" or "story" explicitly.
-argument-hint: "[description] or [instant <description>] or [stories migrate NNN] or [stories create --batch <doc>] or [stories] or [stories full] or [stories run|validate|refine NNN] or [stories supersede NNN --by MMM] or [stories NNN run N|all] or [init]"
+argument-hint: "[description] or [instant <description>] or [stories migrate NNN] or [stories create --batch <doc>] or [stories] or [stories full] or [stories run|validate|refine NNN] or [stories supersede NNN --by MMM] or [stories NNN run N|all] or [lanes <plan>] or [init]"
 allowed-tools:
   - Read
   - Glob
@@ -225,8 +226,8 @@ $ARGUMENTS parsing:
 
 When a command references `NNN`:
 1. Glob `.epico/stories/NNN-*/` to find the matching directory
-2. If not found: "Story NNN not found. Available stories:" + list
-3. If multiple matches: show options
+2. Not found: "Story NNN not found. Available stories:" + list
+3. Several matches: show options
 
 ## Mode Dispatch
 
@@ -246,11 +247,12 @@ When a command references `NNN`:
 | **From memory · Sync docs** | `/epico:epico stories from-memory [<page>]` · `/epico:epico sync-docs` | Load [memory-modes.md](../../references/memory-modes.md) |
 | **Checkpoint** | `/epico:epico checkpoint <N>` | Load [checkpoint-mode.md](../../references/checkpoint-mode.md) |
 | **Supersede** | `/epico:epico stories supersede NNN --by MMM` | Load [supersede-mode.md](../../references/supersede-mode.md) |
+| **Lanes** | `/epico:epico lanes <plan>` | Load [lanes-mode.md](../../references/lanes-mode.md) |
 | **Park** | set NNN aside · resume it | `epico-park NNN --reason "…"` · `--resume` ([why](../../references/lifecycle-status.md#parked)) |
 | **Expand** | User says "based on", "extends" existing story | Create new story referencing source |
 | **CI/Headless** | Programmatic invocation via Agent SDK | Load [ci-mode.md](../../references/ci-mode.md) |
 
-**Every mode loads its reference first.** Any mode that writes a story artifact also reads [output-rules.md](../../references/output-rules.md). Other references are loaded from these: [constitution.md](../../references/constitution.md) (the project constitution's format), [mcp-integration.md](../../references/mcp-integration.md) (research and memory servers).
+**Every mode loads its reference first.** Any mode that writes a story artifact also reads [output-rules.md](../../references/output-rules.md). Loaded from these: [constitution.md](../../references/constitution.md) (the constitution's format), [mcp-integration.md](../../references/mcp-integration.md) (research and memory servers).
 
 ## Instant — the disposable-work shortcut
 
@@ -265,9 +267,9 @@ When a command references `NNN`:
 
 ## Triage Protocol
 
-**Create: read [triage.md](../../references/triage.md) now, before anything is written** — the runtime precheck, the three scales, the workflow variants and the triage protocol with its proposal line. An `experiment` reading hands off to [lean-route.md](../../references/lean-route.md). Two goals or more: [atomic-stories.md](../../references/atomic-stories.md).
+**Create: read [triage.md](../../references/triage.md) now, before anything is written** — precheck, scales, variants and the proposal line. An `experiment` reading hands off to [lean-route.md](../../references/lean-route.md). Two goals or more: [atomic-stories.md](../../references/atomic-stories.md).
 
-**Then load the requester's register, before the plan is written** — triage reads `requester.level`, and the register is where that level's defaults live: [plain-register.md](../../references/plain-register.md) for a `layperson`, [developer-register.md](../../references/developer-register.md) for a `developer`. Read the whole file; it is short. A layperson's defaults are not optional: tests are written and run in every scale, git is never a question, and nothing technical is asked — skipping the register is how a beginner's program ships with no test.
+**Then load the requester's register, before the plan is written** — triage reads `requester.level`, and the register is where that level's defaults live: [plain-register.md](../../references/plain-register.md) for a `layperson`, [developer-register.md](../../references/developer-register.md) for a `developer`. A layperson's defaults are not optional: tests are written and run in every scale, git is never a question, and nothing technical is asked — skipping the register is how a beginner's program ships with no test.
 
 ## Clarify Protocol
 

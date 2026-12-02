@@ -12,6 +12,8 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ### Added
 
+- **Lanes: `/epico:epico lanes <plan>` and `epico-lanes`.** A written plan becomes one atomic story per lane, proposed from the files each part touches and confirmed once. `epico-lanes` gives each lane its worktree, a `lane/<plan>/<id>-<slug>` branch — stacked on its one dependency, or waiting on base for two or more — the `.epico` link (local-only) or a commit of the stories (tracked-md), and a port (`port_base + 10·id`) written to an ignored `.env.local` when it is free. The closing prints one command per lane, to run in its own session, and the merge order; each lane opens its own PR, and merging stays the user's. The owner had rebuilt this by hand in three projects (2026-11 sweep).
+
 - **`epico-park NNN --reason "…"` — a story set aside on purpose.** It writes `status: parked` with the reason and the date; the index shows `parked: <reason>`, the doctor stops calling it dormant or stalled and offers parking for the stories it does flag, `epico-close` refuses a box on it, and `epico-archive` takes it without `--force`, recording `forced_reason: parked: <reason>`. `--resume` writes back the status the boxes give. The 2026-11 sweep found abandoned stories at 9/33 and 87–97 % sitting live for weeks with no exit but a forced archive.
 
 ### Fixed
