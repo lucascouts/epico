@@ -321,4 +321,4 @@ MIT — see [LICENSE](LICENSE).
 
 ## Version
 
-0.29.0 — see [CHANGELOG](./CHANGELOG.md).
+0.30.0 — see [CHANGELOG](./CHANGELOG.md).
