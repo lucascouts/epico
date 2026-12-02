@@ -211,11 +211,8 @@ $ARGUMENTS parsing:
 "stories NNN run all [--auto|--batch=N|--gate=commit|--serial]"
   → RUN mode (all pending tasks of story NNN)
 
-"stories NNN run N"
-  → RUN mode (specific task N of story NNN)
-
-"stories NNN run N.N"
-  → RUN mode (specific sub-task N.N of story NNN)
+"stories NNN run N|N.N"
+  → RUN mode (task N or sub-task N.N of story NNN)
 
 "archive"
   → ARCHIVE LIST mode (show archived stories)
@@ -229,7 +226,7 @@ $ARGUMENTS parsing:
 When a command references `NNN`:
 1. Glob `.epico/stories/NNN-*/` to find the matching directory
 2. If not found: "Story NNN not found. Available stories:" + list
-3. If multiple matches (shouldn't happen with zero-padded numbers): show options
+3. If multiple matches: show options
 
 ## Mode Dispatch
 
@@ -249,6 +246,7 @@ When a command references `NNN`:
 | **From memory · Sync docs** | `/epico:epico stories from-memory [<page>]` · `/epico:epico sync-docs` | Load [memory-modes.md](../../references/memory-modes.md) |
 | **Checkpoint** | `/epico:epico checkpoint <N>` | Load [checkpoint-mode.md](../../references/checkpoint-mode.md) |
 | **Supersede** | `/epico:epico stories supersede NNN --by MMM` | Load [supersede-mode.md](../../references/supersede-mode.md) |
+| **Park** | set NNN aside · resume it | `epico-park NNN --reason "…"` · `--resume` ([why](../../references/lifecycle-status.md#parked)) |
 | **Expand** | User says "based on", "extends" existing story | Create new story referencing source |
 | **CI/Headless** | Programmatic invocation via Agent SDK | Load [ci-mode.md](../../references/ci-mode.md) |
 

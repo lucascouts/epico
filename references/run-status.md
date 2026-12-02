@@ -4,7 +4,7 @@ Loaded from [run-mode.md](run-mode.md#status-transitions) before the first box o
 
 ## Status Transitions
 
-The story's `status:` frontmatter field is **engine-written, never hand-edited**. Run mode owns two of the six values — `in-progress` and `done` — and writes them right after a box in tasks.md is marked. The other four belong elsewhere and Run mode never writes them: `draft` to CREATE, `validated` to VALIDATE, `superseded` to the supersede operation, `archived` to the archive operation. `in-progress` has one further writer, and only for one edge: REFINE mode, when a refinement reopens a story — the table below is the single definition both modes apply. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
+The story's `status:` frontmatter field is **engine-written, never hand-edited**. Run mode owns two of the seven values — `in-progress` and `done` — and writes them right after a box in tasks.md is marked. The other four belong elsewhere and Run mode never writes them: `draft` to CREATE, `validated` to VALIDATE, `superseded` to the supersede operation, `archived` to the archive operation. `in-progress` has one further writer, and only for one edge: REFINE mode, when a refinement reopens a story — the table below is the single definition both modes apply. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
 
 **When the check runs:** after **every** marking in tasks.md — each sub-task marking, whichever route executed the sub-task (inline or Executor — [Closing a Box](run-mode.md#closing-a-box)), and the end-of-Run quality-gate settlement, which is usually the marking that closes the last box.
 

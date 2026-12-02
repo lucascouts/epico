@@ -56,8 +56,7 @@ stories refine NNN|refine
 stories archive NNN[-MMM]|--done|archive
 stories supersede NNN --by MMM|supersede
 stories NNN run all [--auto|--batch=N|--gate=commit|--serial]|run
-stories NNN run N|run
-stories NNN run N.N|run
+stories NNN run N|N.N|run
 archive|archive
 TABLE
 }

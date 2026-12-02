@@ -164,12 +164,17 @@ if [ -d "$EPICO_DIR/stories" ]; then
     SCALE=$(front "$TASKS" scale)
     STATUS=$(front "$TASKS" status)
 
+    # A parked story was set aside on purpose, with its reason (park-story.sh):
+    # neither dormant nor stalled, whatever its age.
+    PARKED=false
+    [ "$STATUS" = parked ] && PARKED=true
+
     BOXES=0
     [ -f "$TASKS" ] && BOXES=$(grep -cE '^[[:space:]]*- \[[ x~]\]' "$TASKS" || true)
     if [ "$BOXES" -eq 0 ]; then
       AGE_D=$(( (NOW - $(newest_mtime "$S")) / 86400 ))
-      if [ "$AGE_D" -ge "$STALE_DAYS" ]; then
-        add warning dormant "$N" "no boxes and untouched for $AGE_D days — resume it or remove it"
+      if [ "$PARKED" = false ] && [ "$AGE_D" -ge "$STALE_DAYS" ]; then
+        add warning dormant "$N" "no boxes and untouched for $AGE_D days — resume it, remove it, or park it: epico-park $(basename "$S" | cut -c1-3) --reason \"…\""
       elif [ ! -f "$TASKS" ] && [ ! -f "$S/.draft/meta.yaml" ]; then
         add error tasks "$N" "no tasks.md"
       fi
@@ -178,10 +183,10 @@ if [ -d "$EPICO_DIR/stories" ]; then
       # never saw the 39 batch stories that held 1,787 boxes and 40 authored
       # tests, unrun for up to 34 days (2026-11-25 sweep, D6).
       CHECKED=$(grep -cE '^[[:space:]]*- \[[xX]\]' "$TASKS" || true)
-      if [ "$CHECKED" -eq 0 ]; then
+      if [ "$CHECKED" -eq 0 ] && [ "$PARKED" = false ]; then
         AGE_D=$(( (NOW - $(newest_mtime "$S")) / 86400 ))
         [ "$AGE_D" -ge "$STALE_DAYS" ] &&
-          add warning dormant "$N" "$BOXES boxes, none closed, untouched for $AGE_D days — run it, supersede it, or archive it with --force and the reason"
+          add warning dormant "$N" "$BOXES boxes, none closed, untouched for $AGE_D days — run it, supersede it, or park it: epico-park $(basename "$S" | cut -c1-3) --reason \"…\""
       fi
     fi
 
@@ -205,7 +210,7 @@ if [ -d "$EPICO_DIR/stories" ]; then
           if [ "$AGE" -ge 2880 ]; then AGO="$((AGE / 1440)) days"
           elif [ "$AGE" -ge 120 ]; then AGO="$((AGE / 60)) h"
           else AGO="$AGE min"; fi
-          add warning stall "$N" "in progress, last progress note $AGO ago at $WHERE — resume it with run, or settle it with validate or supersede"
+          add warning stall "$N" "in progress, last progress note $AGO ago at $WHERE — resume it with run, settle it with validate or supersede, or park it: epico-park $(basename "$S" | cut -c1-3) --reason \"…\""
         fi
       fi
     fi

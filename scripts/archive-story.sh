@@ -64,7 +64,9 @@ Flags:
   --help, -h        Show this help
 
 Completion: frontmatter status is `validated` AND no `- [ ]` checkbox
-remains — `done` and `superseded` need --force <reason>. A `scale: spike` story
+remains — `done` and `superseded` need --force <reason>. A `parked` story
+(epico-park) archives as it stands; its reason is recorded as `forced_reason:
+parked: <reason>`. A `scale: spike` story
 is complete when its `## Verdict` status is `wont-do`, or `promote` with a
 `promoted-to:` reference recorded.
 
@@ -641,7 +643,16 @@ assess_completion() {
   # still needs its boxes closed: a partial pass writes no status, so a story
   # an earlier pass left reading `validated` can carry a box reopened since.
   # A `[~]` box is closed by grammar and never counts as open.
-  if [[ ! -f "$STORY_PATH/tasks.md" ]]; then
+  if [[ "$FM_STATUS" == "parked" ]]; then
+    # Parked on purpose, with a reason (park-story.sh): the owner already
+    # decided this story leaves unfinished, so its open boxes are the record,
+    # not a reason to refuse. The reason goes into the entry.
+    PARKED_REASON=$(story_field parked-reason)
+    PARKED_REASON=${PARKED_REASON#\"}
+    PARKED_REASON=${PARKED_REASON%\"}
+    [[ -n "$PARKED_REASON" ]] || PARKED_REASON="no reason recorded"
+    COMPLETE=true
+  elif [[ ! -f "$STORY_PATH/tasks.md" ]]; then
     # A seed: story.md without tasks. "No `[ ]` remaining" is vacuously true
     # here, so it must be caught before the checkbox branch — otherwise every
     # seed would archive itself clean.
@@ -2007,6 +2018,8 @@ manifest_entry_yaml() {
   yaml_list '    ' 'overrides_used' ${OVERRIDES_USED[@]+"${OVERRIDES_USED[@]}"}
   if [[ "$FORCE" == true ]]; then
     printf '    forced_reason: %s\n' "$(quote_scalar "$FORCE_REASON")"
+  elif [[ -n "$PARKED_REASON" ]]; then
+    printf '    forced_reason: %s\n' "$(quote_scalar "parked: $PARKED_REASON")"
   fi
 }
 
@@ -2055,7 +2068,8 @@ manifest_entry_json() {
   local deferred overrides forced=""
   deferred=$(json_array ${DEFERRED_ITEMS[@]+"${DEFERRED_ITEMS[@]}"})
   overrides=$(json_array ${OVERRIDES_USED[@]+"${OVERRIDES_USED[@]}"})
-  [[ "$FORCE" == true ]] && forced=$(quote_scalar "$FORCE_REASON")
+  if [[ "$FORCE" == true ]]; then forced=$(quote_scalar "$FORCE_REASON")
+  elif [[ -n "$PARKED_REASON" ]]; then forced=$(quote_scalar "parked: $PARKED_REASON"); fi
   entry_json \
     "$(quote_scalar "$STORY_ID")" "$(quote_scalar "$STORY_NUMBER")" \
     "$(quote_scalar "$STORY_SLUG")" "$(quote_scalar "$STORY_TYPE")" \
@@ -2802,6 +2816,7 @@ KEEP_LOGS=false
 KEEP_COPIES=false
 FORCE=false
 FORCE_REASON=""
+PARKED_REASON=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

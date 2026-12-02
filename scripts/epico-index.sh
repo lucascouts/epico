@@ -800,6 +800,13 @@ status_cell() {
     return 0
   fi
   cell=$(md_cell "$status")
+  # A parked story carries its reason (park-story.sh writes the pair), so the
+  # row says why it is not moving instead of reading as stalled work.
+  if [[ "$status" == "parked" ]]; then
+    sup=$(front_value "$f" parked-reason) || sup=$(front_value "$tasks" parked-reason) || sup=""
+    if [[ -n "$sup" ]]; then printf '%s' "parked: $(md_cell "$sup")"; else printf '%s' "$cell"; fi
+    return 0
+  fi
   if [[ "$status" != "superseded" ]]; then
     printf '%s' "$cell"
     return 0

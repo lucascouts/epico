@@ -201,6 +201,7 @@ All hooks live in `hooks/hooks.json` at plugin scope, not skill frontmatter — 
 | Event | Matcher / if-filter | Script | Purpose |
 |---|---|---|---|
 | `PostToolUse` | `Write(**/.epico/**)` | `hook-validate.sh` | Auto-run `validate-story.sh` on every story-artifact write |
+| `PostToolUse` | `AskUserQuestion` | `hook-archive-preanswer.sh` | When the chosen option's description begins with `/epico:epico stories validate NNN`, write `.draft/archive-on-pass` — the end-of-run *Validate, and archive on a pass* answer, kept as a file for the pass point |
 | `PreToolUse` | `Edit(**/.epico/archive/**)` · `Write(**/.epico/archive/**)` | `hook-archive-guard.sh` | Block mutations to archived stories |
 | `PreToolUse` | `Bash` (no filter) · `Edit`/`Write` of `**/.epico/stories/**/tasks.md` | `hook-executor-guard.sh` | Inside the Executor (`agent_type`), deny `git commit` and edits to `tasks.md` |
 | `PreToolUse` | `Bash` (no filter) | `hook-commit-identity-guard.sh` | Deny a commit that supplies its own identity, and any `git config user.*` write |

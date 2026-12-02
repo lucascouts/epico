@@ -1417,7 +1417,7 @@ fi
 # One source of truth for the enum: the alternation drives both the check and
 # the human-readable message (a `case` pattern cannot — bash does not re-parse
 # `|` from an expanded variable as alternation, only `[[ =~ ]]` does).
-STATUS_ENUM='draft|in-progress|done|validated|superseded|archived'
+STATUS_ENUM='draft|in-progress|done|validated|superseded|archived|parked'
 STATUS_ENUM_TEXT=${STATUS_ENUM//|/, }
 # The states that claim the work is finished — the ones a leftover `[ ]` box
 # contradicts.
@@ -1425,7 +1425,8 @@ STATUS_COMPLETE='done|validated'
 # The states that claim the work is UNFINISHED — the ones an empty box census
 # contradicts. `superseded` and `archived` are deliberately in NEITHER set: both
 # are terminal, both legitimately sit over a fully-closed census, and neither is
-# a state rule 1 would overwrite with `done`.
+# a state rule 1 would overwrite with `done`. `parked` is in neither too: a
+# story set aside can sit over any census (park-story.sh).
 STATUS_BEHIND='draft|in-progress'
 STATUS_FILES=()   # basenames of the artifacts that actually carry the field
 STATUS_VALUES=()  # their values, parallel to STATUS_FILES

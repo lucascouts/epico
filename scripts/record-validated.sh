@@ -7,6 +7,7 @@
 #   sha: <HEAD commit>
 #   dirty: true|false     — uncommitted changes OUTSIDE .epico/
 #   recorded_at: <ISO-8601>
+#   archive_on_pass: true|false — the user already answered the archive offer
 #
 # Validate runs it right before the Auditor's spawn, so the record names the
 # tree the Auditor is about to check. It is a script, not the Auditor's report,
@@ -16,6 +17,12 @@
 # bookkeeping, and counting them would mark every validation dirty.
 # Archive copies `sha` into the manifest entry as `validated_sha`.
 #
+# archive_on_pass consumes .draft/archive-on-pass, written by
+# hook-archive-preanswer.sh when the user accepted the end-of-run step
+# *Validate, and archive on a pass*. Consuming it here ties the pre-answer to
+# this one validation: a later `stories validate NNN` started any other way
+# finds no marker, records false, and the pass point asks again.
+#
 # The commit is read from the tree the code is in, not from the story's
 # directory: with the story in the main tree and the code in a worktree (an
 # `.epico/` linked or shared into it), the story directory resolves to the main
@@ -23,7 +30,7 @@
 # given, else the git work tree the caller stands in when the story path runs
 # through it, else the story's own.
 #
-# Output: one JSON line, {"sha", "dirty", "file"}.
+# Output: one JSON line, {"sha", "dirty", "archive_on_pass", "file"}.
 # Exit: 0 recorded; 2 bad usage, story not found, or not a git repository —
 # nothing is written then, and callers carry on without the record.
 
@@ -64,9 +71,13 @@ fi
 NOW=$(date -Iseconds 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)
 
 mkdir -p "$STORY_DIR/.draft"
+MARK="$STORY_DIR/.draft/archive-on-pass"
+if [ -f "$MARK" ]; then ARCHIVE_ON_PASS=true; else ARCHIVE_ON_PASS=false; fi
 OUT="$STORY_DIR/.draft/validated.yaml"
 TMP=$(mktemp "$OUT.XXXXXX")
-printf 'sha: %s\ndirty: %s\ntree: %s\nrecorded_at: %s\n' "$SHA" "$DIRTY" "$TOP" "$NOW" > "$TMP"
+printf 'sha: %s\ndirty: %s\ntree: %s\nrecorded_at: %s\narchive_on_pass: %s\n' \
+  "$SHA" "$DIRTY" "$TOP" "$NOW" "$ARCHIVE_ON_PASS" > "$TMP"
 mv -f "$TMP" "$OUT"
+rm -f "$MARK"
 
-printf '{"sha":"%s","dirty":%s,"file":".draft/validated.yaml"}\n' "$SHA" "$DIRTY"
+printf '{"sha":"%s","dirty":%s,"archive_on_pass":%s,"file":".draft/validated.yaml"}\n' "$SHA" "$DIRTY" "$ARCHIVE_ON_PASS"

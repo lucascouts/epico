@@ -230,7 +230,7 @@ A failed run **writes no status and makes no offer** — rule 3 below, reached a
 
 ## Status Transition (`validated`)
 
-Validate mode owns exactly one of the six `status:` values — `validated` — and writes it at exactly one point: a passing verdict. It never writes any of the other five; those belong to CREATE, RUN, the supersede operation and the archive operation. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
+Validate mode owns exactly one of the seven `status:` values — `validated` — and writes it at exactly one point: a passing verdict. It never writes any of the other six; those belong to CREATE, RUN, the supersede, archive and park operations. See [lifecycle-status.md](lifecycle-status.md#lifecycle-status-status) for the full field spec.
 
 **The write mechanism is defined once**, in [run-status.md](run-status.md#status-transitions) — `Edit` on the frontmatter line and never `Write`, the same value in every artifact that carries frontmatter, the `Edit` adding the field on a legacy story that never had one. Validate mode reuses it unchanged; restating it here is exactly how the two copies would drift apart. A failed write is reported and the flow continues: `status:` is advisory metadata and must never change, delay or block the verdict it is recording.
 
@@ -352,7 +352,7 @@ Offer when **both** hold:
 
 ### Pre-answered from the run
 
-When this validation was started by the run's end-of-run answer *Validate, and archive on a pass* ([run-end.md](run-end.md#which-step--one-decided-by-the-storys-state)), the offer is already answered: once the gate above holds, run `epico-archive <story>` with no flags and report it, without asking again. **Ask anyway** — with the prompt below — when the census shows deferred boxes, so the user accepts with the outstanding work in view; a validation started any other way (`/epico:epico stories validate NNN`) asks as below. A blocked archive is reported exactly as below: the pre-answer is a yes to archiving, never to a guard flag.
+When this validation was started by the run's end-of-run answer *Validate, and archive on a pass* ([run-end.md](run-end.md#which-step--one-decided-by-the-storys-state)), the offer is already answered: once the gate above holds, run `epico-archive <story>` with no flags and report it, without asking again. **The answer is read from a file, not recalled**: `.draft/validated.yaml` reads `archive_on_pass: true` — `epico-validated`, run before the Auditor, consumed the marker the hook wrote from the user's answer, and printed the same field in its JSON. `false` asks as below, even when the conversation seems to say otherwise; in links.avfarma 020 (0.29.0) the remembered version was lost and the archive asked twice. **Ask anyway** — with the prompt below — when the census shows deferred boxes, so the user accepts with the outstanding work in view; a validation started any other way (`/epico:epico stories validate NNN`) asks as below. A blocked archive is reported exactly as below: the pre-answer is a yes to archiving, never to a guard flag.
 
 ### The prompt
 
