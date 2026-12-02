@@ -26,7 +26,7 @@ Loaded by the modes that write or read `status:` — Run, Validate, Supersede, A
 
 ### Parked
 
-A story set aside on purpose — abandoned, or waiting with no date — gets `status: parked` with its reason, instead of sitting live and being re-announced as stalled work. The 2026-11 sweep found stories at 9/33, 87–97 % and with answers lost mid-interview left in `.epico/stories/` for weeks, because the only exits were finishing, superseding or a forced archive.
+A story set aside on purpose — abandoned, or waiting with no date — gets `status: parked` with its reason, instead of sitting live and being re-announced as stalled work: without it the only exits are finishing, superseding or a forced archive.
 
 - **`epico-park NNN --reason "…"`** writes `status: parked`, `parked-reason:` and `parked-at:` in every artifact with frontmatter. The reason is required. A `validated` or `superseded` story is refused — it is finished; archive it. Parking a parked story replaces the reason.
 - **`epico-park NNN --resume`** drops the two keys and writes the status the boxes give: `done` with nothing open or deferred, `in-progress` with a box closed, `draft` otherwise — read from `tasks.md`, never restored from memory.
