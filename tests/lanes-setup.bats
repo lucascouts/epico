@@ -103,6 +103,7 @@ lanes() { bash "$PLUGIN_ROOT/scripts/lanes-setup.sh" "$@"; }
   printf 'tracked-md\n' > .epico/.gitpolicy
   git add .gitignore .epico/.gitpolicy && git commit -q -m policy
   run --separate-stderr lanes "$PLAN"
+  echo "stderr: $stderr"
   [ "$status" -eq 0 ]
   echo "$output" | jq -e '.policy == "tracked-md" and .committed != null'
   [ "$(git log -1 --format=%s main)" = "docs(lanes): plan wave" ]

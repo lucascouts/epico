@@ -1,10 +1,10 @@
 # Lanes — a written plan, one session per lane
 
-Loaded by `/epico:epico lanes <plan>`, or when the user hands over a written plan and asks to run its parts in parallel. The route the owner rebuilt by hand in nilmara, zeo and bentoo (2026-11 sweep, T6): one atomic story per lane, each in its own worktree, branch and port, each run in its own session. Decided 2026-11-25 and 2026-12-02.
+Loaded by `/epico:epico lanes <plan>`, or when the user hands over a written plan and asks to run its parts in parallel: one atomic story per lane, each in its own worktree, branch and port, each run in its own session.
 
 ## Why sessions, not an orchestrator
 
-Each lane runs in a session of its own, started by the user from the command this mode prints. An orchestrator spawning background sub-agents loses them silently (bentoo, 45 min), and its context fills with every lane's hand-backs. A session per lane keeps one story per context, and the user sees each one.
+Each lane runs in a session of its own, started by the user from the command this mode prints. An orchestrator spawning background sub-agents can lose them silently, and its context fills with every lane's hand-backs. A session per lane keeps one story per context, and the user sees each one.
 
 ## Procedure
 

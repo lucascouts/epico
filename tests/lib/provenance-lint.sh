@@ -20,7 +20,10 @@ if [ "${1:-}" = "--strict" ]; then STRICT=true; shift; fi
 
 files=("$@")
 if [ ${#files[@]} -eq 0 ]; then
-  mapfile -t files < <(git -C "$ROOT" ls-files -- 'skills/*.md' 'agents/*.md' 'references/*.md' 'assets/*.md' | sed "s|^|$ROOT/|")
+  # Untracked files too (not ignored ones): a new reference was invisible to
+  # this lint until it was committed, so the pre-commit suite passed it and the
+  # first red came after the commit.
+  mapfile -t files < <(git -C "$ROOT" ls-files --cached --others --exclude-standard -- 'skills/*.md' 'agents/*.md' 'references/*.md' 'assets/*.md' | sort -u | sed "s|^|$ROOT/|")
 fi
 
 hits=0
