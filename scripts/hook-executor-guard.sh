@@ -21,7 +21,11 @@ REASON=""
 case "$TOOL" in
   Bash)
     CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
-    if printf '%s' "$CMD" | grep -Eq '(^|[;&|(`[:space:]])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([[:space:]]|$)'; then
+    # grep's own status decides. In `printf | grep -q` under pipefail, a command
+    # longer than a pipe holds (64 KiB) ended in SIGPIPE and read as "no commit".
+    # Where SIGPIPE is ignored, as on a CI runner, the writer reports a broken
+    # pipe instead; 2>/dev/null keeps that line away from the decision.
+    if grep -Eq '(^|[;&|(`[:space:]])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([[:space:]]|$)' < <(printf '%s' "$CMD" 2>/dev/null); then
       REASON="The Executor never commits: report the pre-authored message in the closing block's commit field, and the orchestrator commits after the merge."
     fi
     ;;

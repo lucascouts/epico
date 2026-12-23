@@ -61,7 +61,7 @@ FM_DELIM_RE=$'^---\r?$'
 front_status() {
   local f=$1
   [ -f "$f" ] || return 0
-  head -1 "$f" | grep -Eq "$FM_DELIM_RE" || return 0
+  grep -Eq "$FM_DELIM_RE" < <(head -1 "$f") || return 0
   sed -En "2,/${FM_DELIM_RE}/p" "$f" | sed '$d' | grep -E '^status:' | head -1 |
     sed -E 's/^status:[[:space:]]*//; s/[[:space:]]+#.*$//; s/[[:space:]\r]+$//; s/^"(.*)"$/\1/' || true
 }
@@ -122,7 +122,7 @@ rewrite() {
 WROTE=()
 for f in "$STORY"/*.md; do
   [ -f "$f" ] || continue
-  head -1 "$f" | grep -Eq "$FM_DELIM_RE" || continue
+  grep -Eq "$FM_DELIM_RE" < <(head -1 "$f") || continue
   # An unclosed block would make the whole file frontmatter.
   [ "$(grep -cE "$FM_DELIM_RE" "$f")" -ge 2 ] || continue
   rewrite "$f" || { echo "park-story.sh: could not write $f" >&2; exit 2; }

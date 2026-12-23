@@ -71,7 +71,7 @@ json_escape() {
 frontmatter_field() {
   local file="$1" key="$2"
   [[ -f "$file" ]] || return 0
-  head -1 "$file" | grep -q '^---$' 2>/dev/null || return 0
+  grep -q '^---$' < <(head -1 "$file") 2>/dev/null || return 0
   # `|| true`: a key that is simply absent makes grep exit 1, and under
   # pipefail that would abort the caller's command substitution.
   sed -n '2,/^---$/p' "$file" | sed '$d' | grep -E "^$key:" | head -1 |
@@ -105,7 +105,7 @@ fi
 
 # Detect bugfix from frontmatter
 if [[ "$HAS_STORY" == true ]]; then
-  if head -10 "$STORY_DIR/story.md" | grep -qi 'type:.*bugfix' 2>/dev/null; then
+  if grep -qi 'type:.*bugfix' < <(head -10 "$STORY_DIR/story.md") 2>/dev/null; then
     IS_BUGFIX=true
   fi
 fi
@@ -1434,14 +1434,14 @@ STATUS_VALUES=()  # their values, parallel to STATUS_FILES
 for f in "$STORY_DIR"/*.md; do
   [[ -f "$f" ]] || continue
   BASENAME=$(basename "$f")
-  if head -1 "$f" | grep -q '^---$' 2>/dev/null; then
+  if grep -q '^---$' < <(head -1 "$f") 2>/dev/null; then
     # Check required frontmatter fields ($d is POSIX; GNU-only `head -n -1`
     # would abort the whole validation on BSD/macOS under set -e + pipefail)
     FRONT=$(sed -n '2,/^---$/p' "$f" | sed '$d')
-    if ! echo "$FRONT" | grep -q 'version:'; then
+    if ! grep -q 'version:' <<< "$FRONT"; then
       add_warning "$BASENAME frontmatter missing 'version' field"
     fi
-    if ! echo "$FRONT" | grep -q 'created:'; then
+    if ! grep -q 'created:' <<< "$FRONT"; then
       add_warning "$BASENAME frontmatter missing 'created' field"
     fi
     # Validate version is integer

@@ -66,3 +66,23 @@ decide() {
 @test "I7: run-mode.md states the rule the guard enforces" {
   grep -q '\*\*Commit as the identity git already has — never supply one.\*\*' "$ROOT/references/run-mode.md"
 }
+
+@test "I8: an identity is denied however long the command is" {
+  # A pipe holds 64 KiB. Past it, `printf | grep -q` under pipefail returned the
+  # writer's SIGPIPE instead of grep's match, and the guard let the commit pass.
+  # 100,000 bytes stay under the 128 KiB Linux allows for one argument of jq.
+  pad=$(head -c 100000 /dev/zero | tr '\0' 'a')
+  [ "$(decide "git -c user.name=A -c user.email=a@example.invalid commit -m x
+: $pad")" = deny ]
+  [ "$(decide "git config --global user.name Bot
+: $pad")" = deny ]
+  [ "$(decide "git add a.js && git commit -m x
+: $pad")" = allow ]
+  # A CI runner ignores SIGPIPE: the writer then reports a broken pipe, and
+  # nothing but the decision may reach the caller.
+  for cmd in 'git -c user.name=A commit -m x' 'git config --global user.name Bot'; do
+    run bash -c 'trap "" PIPE; jq -n --arg c "$1" "{tool_name:\"Bash\",tool_input:{command:\$c}}" | bash "$2"' _ "$cmd
+: $pad" "$ROOT/scripts/hook-commit-identity-guard.sh"
+    echo "$output" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
+  done
+}

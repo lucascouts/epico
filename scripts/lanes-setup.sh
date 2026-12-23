@@ -137,7 +137,7 @@ for i in "${ORDER[@]}"; do
   port=$((PORT_BASE + 10 * i)) port_written=false
 
   if ! $DRY; then
-    if git -C "$ROOT" worktree list --porcelain | grep -qx "worktree $wt"; then
+    if grep -qx "worktree $wt" < <(git -C "$ROOT" worktree list --porcelain); then
       : # reused
     else
       [ ! -e "$wt" ] || die "lane $i: $wt exists and is not a worktree of this repository" 3
