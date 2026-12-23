@@ -23,3 +23,9 @@ evals/results/
 # Project context for sessions in this folder. A plugin never loads a root
 # CLAUDE.md, and `claude plugin validate --strict` fails on one.
 CLAUDE.md
+
+# The CI-only Claude Code install (ci/claude-code): its lockfile is versioned, its tree is not.
+ci/claude-code/node_modules/
+
+# Local test harness (epic-sim): its own git repository, tens of GB of run output.
+sandbox/
