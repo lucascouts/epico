@@ -28,8 +28,14 @@ RUN useradd -m -s /bin/bash runner \
 RUN rm -f /etc/apt/apt.conf.d/docker-clean \
  && mkdir -p /home/runner/.npm \
  && chown runner:runner /home/runner/.npm
+
+# GitHub's runner starts every step with SIGPIPE ignored: a writer whose reader
+# has left reports "Broken pipe" and goes on, where a plain container ends it in
+# silence. bash reads BASH_ENV when it starts, and every child inherits it.
+RUN printf "trap '' PIPE\n" > /etc/runner-sigpipe.sh
 USER runner
-ENV NPM_CONFIG_PREFIX=/home/runner/.npm-global \
+ENV BASH_ENV=/etc/runner-sigpipe.sh \
+    NPM_CONFIG_PREFIX=/home/runner/.npm-global \
     PATH=/home/runner/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=C.UTF-8
 WORKDIR /home/runner
