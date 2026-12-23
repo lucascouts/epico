@@ -10,6 +10,11 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+### Fixed
+
+- **The two commit guards read a command of any length.** Past the 64 KiB a pipe holds, the guard that keeps a forced identity off a commit and the one that keeps the Executor from committing let the command pass.
+- **A large change is no longer taken for a lockfile change.** With many changed files (some of the time at 500, always at 1,000), `epico-validate-run --since-last` reported `same-versions` and kept the passed task validations instead of running them again.
+
 ## [0.30.0] — 2026-12-02
 
 A written plan runs as lanes, one worktree, branch and session each; a story can be parked with its reason; accepting *Validate, and archive on a pass* is kept as a file, so the archive is never asked twice.

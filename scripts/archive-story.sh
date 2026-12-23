@@ -314,7 +314,7 @@ FM_DELIM_RE=$'^---\r?$'
 frontmatter_field() {
   local file="$1" key="$2" front val
   [[ -f "$file" ]] || return 0
-  head -1 "$file" | grep -Eq "$FM_DELIM_RE" 2>/dev/null || return 0
+  grep -Eq "$FM_DELIM_RE" < <(head -1 "$file") 2>/dev/null || return 0
   front=$(sed -En "2,/${FM_DELIM_RE}/p" "$file" | sed '$d') || return 0
   val=$(printf '%s\n' "$front" | grep -E "^$key:" | head -1 | sed "s/.*$key:[[:space:]]*//") || val=""
   # A YAML comment starts at a `#` preceded by whitespace (or at the value's
@@ -2701,12 +2701,12 @@ apply_archived_status() {
     # No frontmatter block: the artifact makes no lifecycle claim, so there is
     # none to correct. Inventing a block inside someone's file is over-reach —
     # but it does leave that artifact disagreeing with the rest, so it is named.
-    if ! head -1 "$f" | grep -Eq "$FM_DELIM_RE" 2> /dev/null; then
+    if ! grep -Eq "$FM_DELIM_RE" < <(head -1 "$f") 2> /dev/null; then
       STATUS_SKIPPED_TEXT="${STATUS_SKIPPED_TEXT:+$STATUS_SKIPPED_TEXT; }$name"
       continue
     fi
     eol=""
-    head -1 "$f" | grep -q $'\r$' 2> /dev/null && eol=$'\r'
+    grep -q $'\r$' < <(head -1 "$f") 2> /dev/null && eol=$'\r'
     [[ -L "$f" ]] && printf 'archive-story: %s is a symlink — sed -i replaces it with a regular file\n' "$f" >&2
     if [[ -n "$(frontmatter_field "$f" status)" ]]; then
       err=$(sed -i "1,/^---$eol\$/s/^status:.*\$/status: archived$eol/" "$f" 2>&1) || true

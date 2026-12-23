@@ -165,7 +165,7 @@ runnable() {  # <command> — is its first word something the shell can run?
   # A `<job>`-style placeholder means the span describes a command rather than
   # being one: run, it fails on the placeholder and reads as the check failing.
   # A redirection (`cmd <in >out`) has a space or no closing `>` and passes.
-  if printf '%s' "$1" | grep -qE '<[A-Za-z][A-Za-z0-9_-]*>'; then return 1; fi
+  if grep -qE '<[A-Za-z][A-Za-z0-9_-]*>' <<< "$1"; then return 1; fi
   first="$(printf '%s' "$1" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*//' | awk '{print $1}')"
   [ -n "$first" ] || return 1
   case "$first" in
@@ -274,7 +274,9 @@ scope_rule() {
     jq -Rc 'select(length > 0) | split("\u001f") | {path: .[0], class: .[1]}' | jq -sc '.')"
   if [ "${#rows[@]}" -eq 0 ]; then
     RULE=unchanged REASON="nothing outside .epico/ changed since $since"
-  elif printf '%s\n' "${rows[@]}" | grep -q $'\x1fcode$'; then
+  # Not `printf | grep -q`: grep leaves at the first match, and under pipefail
+  # the writer's SIGPIPE read as "no code changed": often at 500 paths, always at 1,000.
+  elif grep -q $'\x1fcode$' < <(printf '%s\n' "${rows[@]}"); then
     RULE=code REASON="code changed since $since"
   elif [ -n "$moved" ]; then
     RULE=code REASON="a resolved version moved, or the lockfile cannot be read: $moved"
@@ -366,14 +368,14 @@ check() {  # <kind> <id> <box> <value> <tests> <commit> <whole text if compound>
       RAN[$val]="$code"$'\x1f'"$last"$'\x1f'"$id"$'\x1f'"$kept"
     fi
     if [ "$code" -eq 0 ]; then result=PASS; else result=FAIL; fi
-    [ "$code" -eq 124 ] && qualifier=timeout
+    [ "$code" -eq 124 ] && qualifier="timeout"
     if [ "$result" = FAIL ] && overloaded; then shared="$shared (host load $(load1) on $CORES cores while it ran)"; fi
     detail="\`$val\` exit $code${last:+ — $last}${kept:+ — log: $kept}$shared"
     if [ "$result" = PASS ] && [ -n "$more" ]; then result=JUDGE detail="$detail; the rest is not run: $more"; fi
   fi
   if [ "$kind" = sub ] && { [ "$result" = PASS ] || [ "$result" = JUDGE ]; }; then
     if [ -n "$tst" ] && [ ! -e "$ROOT/$tst" ]; then result=FAIL detail="test file missing: $tst"; fi
-    if [ -n "$cmt" ] && ! git -C "$ROOT" log --fixed-strings --grep="$cmt" -1 --format=%h 2>/dev/null | grep -q .; then
+    if [ -n "$cmt" ] && ! grep -q . < <(git -C "$ROOT" log --fixed-strings --grep="$cmt" -1 --format=%h 2>/dev/null); then
       result=FAIL detail="commit not found: \"$cmt\""
     fi
   fi
@@ -441,7 +443,7 @@ plan_problem() {
   first="${w[0]-}"
   [ "${#w[@]}" -ge 2 ] || return 0  # one word is a name, not a command line: JUDGE territory
   if ! runnable "$1"; then
-    if [[ "$first" != */* ]] && ! printf '%s' "$1" | grep -qE '(^| )--?[A-Za-z]|[|;&]'; then return 0; fi
+    if [[ "$first" != */* ]] && ! grep -qE '(^| )--?[A-Za-z]|[|;&]' <<< "$1"; then return 0; fi
     if [[ "$first" == */* ]] && [ "$(grep -cF -- "$first" "$STORY/tasks.md")" -gt 1 ]; then return 0; fi
     echo "'$first' is not a command here"; return 0
   fi

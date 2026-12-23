@@ -61,6 +61,16 @@ guard() { bash "$PLUGIN_ROOT/scripts/hook-executor-guard.sh"; }
   echo "$output" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
 }
 
+@test "executor guard denies git commit however long the command is" {
+  # Past the 64 KiB a pipe holds, the guard read its own SIGPIPE as "no match".
+  pad=$(head -c 100000 /dev/zero | tr '\0' 'a')
+  run bash -c 'jq -n --arg c "$1" "{agent_type:\"epico:executor\",tool_name:\"Bash\",tool_input:{command:\$c}}" | bash "$2"' _ \
+    "git commit -m x
+: $pad" "$PLUGIN_ROOT/scripts/hook-executor-guard.sh"
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
+}
+
 @test "executor guard denies editing tasks.md inside the Executor" {
   run bash -c "$(declare -f guard); PLUGIN_ROOT='$PLUGIN_ROOT'; jq -n '{agent_type:\"epico:executor\",tool_name:\"Edit\",tool_input:{file_path:\"/w/.epico/stories/001-x/tasks.md\"}}' | guard"
   echo "$output" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'

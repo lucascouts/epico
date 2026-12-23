@@ -280,7 +280,7 @@ FM_DELIM_RE=$'^---\r?$'
 frontmatter_field() {
   local file="$1" key="$2" front val
   [[ -f "$file" ]] || return 0
-  head -1 "$file" | grep -Eq "$FM_DELIM_RE" 2> /dev/null || return 0
+  grep -Eq "$FM_DELIM_RE" < <(head -1 "$file") 2> /dev/null || return 0
   front=$(sed -En "2,/${FM_DELIM_RE}/p" "$file" | sed '$d') || return 0
   val=$(printf '%s\n' "$front" | grep -E "^$key:" | head -1 | sed "s/.*$key:[[:space:]]*//") || val=""
   # A YAML comment starts at a `#` preceded by whitespace (or at the value's
@@ -321,7 +321,7 @@ has_frontmatter() {
 # artifact does not end up with mixed endings that its next reader has to guess.
 eol_of() {
   local f="$1"
-  if head -1 "$f" 2> /dev/null | grep -q $'\r$' 2> /dev/null; then
+  if grep -q $'\r$' < <(head -1 "$f" 2> /dev/null) 2> /dev/null; then
     printf '%s' $'\r'
   fi
 }

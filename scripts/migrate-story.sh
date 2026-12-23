@@ -134,7 +134,7 @@ resolved_scale() {
   local v=""
   for f in "$STORY_DIR/tasks.md" "$STORY_DIR/story.md"; do
     [ -r "$f" ] || continue
-    v=$(sed -n '2,/^---$/p' "$f" 2>/dev/null | sed 's/\r$//' | grep -m1 '^scale:' | sed 's/^scale:[[:space:]]*//' || true)
+    v=$(grep -m1 '^scale:' < <(sed -n '2,/^---$/p' "$f" 2>/dev/null | sed 's/\r$//') | sed 's/^scale:[[:space:]]*//' || true)
     [ -n "$v" ] && { printf '%s' "$v"; return 0; }
   done
   printf '%s' ""
