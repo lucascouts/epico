@@ -276,7 +276,8 @@ scope_rule() {
     RULE=unchanged REASON="nothing outside .epico/ changed since $since"
   # Not `printf | grep -q`: grep leaves at the first match, and under pipefail
   # the writer's SIGPIPE read as "no code changed": often at 500 paths, always at 1,000.
-  elif grep -q $'\x1fcode$' < <(printf '%s\n' "${rows[@]}"); then
+  # 2>/dev/null: with SIGPIPE ignored, as on a CI runner, the writer reports it instead.
+  elif grep -q $'\x1fcode$' < <(printf '%s\n' "${rows[@]}" 2>/dev/null); then
     RULE=code REASON="code changed since $since"
   elif [ -n "$moved" ]; then
     RULE=code REASON="a resolved version moved, or the lockfile cannot be read: $moved"

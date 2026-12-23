@@ -78,4 +78,11 @@ decide() {
 : $pad")" = deny ]
   [ "$(decide "git add a.js && git commit -m x
 : $pad")" = allow ]
+  # A CI runner ignores SIGPIPE: the writer then reports a broken pipe, and
+  # nothing but the decision may reach the caller.
+  for cmd in 'git -c user.name=A commit -m x' 'git config --global user.name Bot'; do
+    run bash -c 'trap "" PIPE; jq -n --arg c "$1" "{tool_name:\"Bash\",tool_input:{command:\$c}}" | bash "$2"' _ "$cmd
+: $pad" "$ROOT/scripts/hook-commit-identity-guard.sh"
+    echo "$output" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
+  done
 }

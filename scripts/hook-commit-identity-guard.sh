@@ -25,15 +25,17 @@ CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 # command longer than a pipe holds (64 KiB) ended in SIGPIPE, read as "no
 # match", and the commit passed. No here-string either: a long one needs a
 # temporary file, and without a writable TMPDIR the guard would pass again.
+# Where SIGPIPE is ignored, as on a CI runner, the writer reports a broken pipe
+# instead; 2>/dev/null keeps that line away from the decision.
 REASON=""
-if grep -Eq '(^|[;&|(`[:space:]])git[[:space:]].*commit' < <(printf '%s' "$CMD") &&
-   grep -Eq -- '-c[[:space:]]+user\.(name|email)=|--author([=[:space:]])|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=' < <(printf '%s' "$CMD"); then
+if grep -Eq '(^|[;&|(`[:space:]])git[[:space:]].*commit' < <(printf '%s' "$CMD" 2>/dev/null) &&
+   grep -Eq -- '-c[[:space:]]+user\.(name|email)=|--author([=[:space:]])|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)=' < <(printf '%s' "$CMD" 2>/dev/null); then
   REASON="Commits use the identity git already has. Do not pass one on the command line."
 # Redirections are dropped before the write check: `git config user.email
 # >/dev/null` is a read, yet its `>/dev/null` sat where a written value goes and
 # was denied in 10 of 27 links.avfarma sessions (2026-11-25 sweep, A4).
 elif grep -Eq '(^|[;&|(`[:space:]])git[[:space:]]+config([[:space:]]+--(global|local|system|worktree|replace-all|add))*[[:space:]]+user\.(name|email)[[:space:]]+[^;&|[:space:]]' \
-  < <(printf '%s' "$CMD" | sed -E 's/[0-9]*(>>?|<)&?[[:space:]]*[^[:space:];&|]+//g'); then
+  < <({ printf '%s' "$CMD" | sed -E 's/[0-9]*(>>?|<)&?[[:space:]]*[^[:space:];&|]+//g'; } 2>/dev/null); then
   REASON="Never write a git identity on the user's behalf."
 fi
 

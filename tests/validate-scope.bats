@@ -131,11 +131,17 @@ commit_all() { git -C "$PROJ" add -A -- . ':(exclude).epico' && git -C "$PROJ" -
 @test "since-last, a thousand changed files are code, not only lockfiles" {
   # The list of paths went through `printf | grep -q`: often at 500 paths, always
   # at 1,000, the writer's SIGPIPE hid the match and old results stayed PASS.
+  # A CI runner ignores SIGPIPE: there the writer reports a broken pipe instead,
+  # and that line must not reach whoever reads the run.
   vr
   for i in $(seq 1000); do printf 'x\n' > "$PROJ/src/component-with-a-long-name-$i.txt"; done
   vr --since-last
   [ "$(rule)" = code ]
   [ "$(count a)" -eq 2 ]
+  for i in $(seq 1000); do printf 'y\n' > "$PROJ/src/component-with-a-long-name-$i.txt"; done
+  run bash -c 'trap "" PIPE; bash "$0" --story "$1" --since-last' "$ROOT/scripts/validate-run.sh" "$STORY"
+  [ "$(rule)" = code ]
+  [[ "$output" != *"printf: "* ]]
 }
 
 @test "since-last, a committed fix is seen like an uncommitted one" {
