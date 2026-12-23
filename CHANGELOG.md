@@ -10,6 +10,12 @@ on there is one floor for the whole plugin (see README "Prerequisites").
 
 ## [Unreleased]
 
+## [0.30.1] — 2026-12-23
+
+The commit guards read a command of any length, and a large change is validated in full.
+
+**Minimum Claude Code:** 2.1.295, unchanged.
+
 ### Fixed
 
 - **The two commit guards read a command of any length.** Past the 64 KiB a pipe holds, the guard that keeps a forced identity off a commit and the one that keeps the Executor from committing let the command pass.
@@ -1918,7 +1924,8 @@ _(Plugin `bin/` requires Claude Code v2.1.91+.)_
 - `/epic:epic stories teams {status|enable|disable}` for direct flag management.
 - Per-project opt-out via `.epic/teams-opt-out` sentinel file.
 
-[Unreleased]: https://github.com/lucascouts/epico/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/lucascouts/epico/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/lucascouts/epico/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/lucascouts/epico/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/lucascouts/epico/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/lucascouts/epico/compare/v0.27.1...v0.28.0
