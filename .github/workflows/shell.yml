@@ -99,12 +99,21 @@ jobs:
         # The schema Claude Code itself enforces — hooks (onFailure), settings,
         # agents, userConfig — is only checkable by Claude Code. Pinned to an
         # exact release no older than the plugin's floor (2.1.295) and at least
-        # seven days old when this workflow runs; bump it by hand, deliberately.
+        # seven days old when this workflow runs; bump it by hand, deliberately:
+        # edit ci/claude-code/package.json, then
+        # `npm install --package-lock-only --ignore-scripts` in that folder.
+        # The lockfile pins the bytes (integrity hashes), not only the version.
+        # Install scripts are off; the one re-enabled is Claude Code's own, which
+        # copies the native binary over a placeholder — without it `claude` is a stub.
         # `plugin validate` needs no login.
-        run: npm install -g @anthropic-ai/claude-code@2.1.296
+        run: |
+          npm ci --prefix ci/claude-code --ignore-scripts --no-audit --no-fund
+          npm rebuild --prefix ci/claude-code --ignore-scripts=false @anthropic-ai/claude-code
       - name: Validate plugin, marketplace, skills and agents
         run: |
           set -e
+          PATH="$PWD/ci/claude-code/node_modules/.bin:$PATH"
+          claude --version
           for p in .claude-plugin/plugin.json .claude-plugin/marketplace.json skills agents; do
             claude plugin validate --strict "$p"
           done

@@ -1,0 +1,8 @@
+{
+  "name": "epico-ci-claude-code",
+  "private": true,
+  "description": "Claude Code for the plugin-validate CI job only. The lockfile pins the bytes, not just the version.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.296"
+  }
+}
